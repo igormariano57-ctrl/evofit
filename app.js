@@ -1,4 +1,4 @@
-/* ==========================================================================
+﻿/* ==========================================================================
    EvoFit — Motor Completo Offline-First (RPG Fitness + Bot + Pollock + Supabase)
    Compatível com Android System WebView (Website 2 APK Builder) e Navegadores
    ========================================================================== */
@@ -4232,7 +4232,7 @@ document.addEventListener('visibilitychange', () => {
 // ==========================================
 (function bloquearZoomNativo() {
   const style = document.createElement('style');
-  style.textContent = 'html, body { touch-action: pan-x pan-y; overscroll-behavior: none; }';
+  style.textContent = '* { touch-action: pan-x pan-y !important; } html, body { overscroll-behavior: none !important; }';
   document.head.appendChild(style);
 
   document.addEventListener('touchstart', function (e) {
@@ -4250,3 +4250,4 @@ document.addEventListener('visibilitychange', () => {
     ultimoToque = agora;
   }, { passive: false });
 })();
+
