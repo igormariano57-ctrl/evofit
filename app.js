@@ -4232,7 +4232,7 @@ document.addEventListener('visibilitychange', () => {
 // ==========================================
 (function bloquearZoomNativo() {
   const style = document.createElement('style');
-  style.textContent = '* { touch-action: pan-x pan-y !important; } html, body { overscroll-behavior: none !important; }';
+  style.textContent = '* { box-sizing: border-box !important; touch-action: pan-y !important; } html, body { max-width: 100vw !important; overflow-x: hidden !important; overscroll-behavior-x: none !important; } img, svg, input, select, button { max-width: 100% !important; }';
   document.head.appendChild(style);
 
   document.addEventListener('touchstart', function (e) {
@@ -4250,4 +4250,5 @@ document.addEventListener('visibilitychange', () => {
     ultimoToque = agora;
   }, { passive: false });
 })();
+
 
