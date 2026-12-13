@@ -4259,19 +4259,26 @@ document.addEventListener('visibilitychange', () => {
 (function centralizarFormularios() {
   const style = document.createElement('style');
   style.textContent = `
-    main, section, form, .card, [class*="perfil"], [class*="profile"], [class*="form"] {
+    main, section {
+      padding-left: 16px !important;
+      padding-right: 16px !important;
+      box-sizing: border-box !important;
+    }
+    form, .card, [class*="perfil"], [class*="profile"] {
+      width: 94% !important;
+      max-width: 440px !important;
       margin-left: auto !important;
       margin-right: auto !important;
+      box-sizing: border-box !important;
     }
-    form, .card {
+    form > div, .form-group, .input-group, form input, form select, form button {
       width: 100% !important;
       max-width: 100% !important;
-    }
-    form > div, .form-group, .input-group {
-      width: 100% !important;
       margin-left: 0 !important;
       margin-right: 0 !important;
+      box-sizing: border-box !important;
     }
   `;
   document.head.appendChild(style);
 })();
+
