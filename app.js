@@ -4199,3 +4199,30 @@ const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_mFewNMnDrKOgxvTlInAbmg_jMEnBGh
     init();
   }
 })(typeof window !== 'undefined' ? window : globalThis);
+
+// ==========================================
+// MANTER TELA ACESA DURANTE O TREINO (WAKE LOCK)
+// ==========================================
+let wakeLock = null;
+
+async function ativarTelaAcesa() {
+  if ('wakeLock' in navigator) {
+    try {
+      wakeLock = await navigator.wakeLock.request('screen');
+      wakeLock.addEventListener('release', () => {
+        wakeLock = null;
+      });
+    } catch (err) {}
+  }
+}
+
+document.addEventListener('DOMContentLoaded', ativarTelaAcesa);
+document.addEventListener('click', () => {
+  if (!wakeLock) ativarTelaAcesa();
+}, { passive: true });
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') {
+    ativarTelaAcesa();
+  }
+});
