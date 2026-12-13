@@ -4260,24 +4260,56 @@ document.addEventListener('visibilitychange', () => {
 (function centralizarFormularios() {
   const style = document.createElement('style');
   style.textContent = `
-    main, section {
-      padding-left: 16px !important;
-      padding-right: 16px !important;
-      box-sizing: border-box !important;
-    }
-    form, .card, [class*="perfil"], [class*="profile"] {
-      width: 94% !important;
-      max-width: 440px !important;
+    .page-intro,
+    .dashboard-layout,
+    .dashboard-main-col,
+    .dashboard-side-col {
+      width: 100% !important;
+      max-width: 100% !important;
       margin-left: auto !important;
       margin-right: auto !important;
       box-sizing: border-box !important;
     }
-    form > div, .form-group, .input-group, form input, form select, form button {
+
+    section.card {
       width: 100% !important;
       max-width: 100% !important;
-      margin-left: 0 !important;
-      margin-right: 0 !important;
+      margin-left: auto !important;
+      margin-right: auto !important;
       box-sizing: border-box !important;
+      overflow-x: hidden !important;
+    }
+
+    #profile-form,
+    #profile-form .field,
+    #profile-form input,
+    #profile-form select,
+    #profile-form button {
+      width: 100% !important;
+      max-width: 100% !important;
+      min-width: 0 !important;
+      box-sizing: border-box !important;
+    }
+
+    @media (max-width: 640px) {
+      main, .app-main, .container {
+        padding-left: 14px !important;
+        padding-right: 14px !important;
+        box-sizing: border-box !important;
+      }
+
+      section.card {
+        padding-left: 16px !important;
+        padding-right: 16px !important;
+      }
+
+      #profile-form .grid-2,
+      #profile-form .grid-3 {
+        display: grid !important;
+        grid-template-columns: 1fr !important;
+        gap: 12px !important;
+        width: 100% !important;
+      }
     }
   `;
   document.head.appendChild(style);
@@ -4450,3 +4482,4 @@ document.addEventListener('visibilitychange', () => {
     observer.observe(document.body, { childList: true, subtree: true });
   });
 })();
+
