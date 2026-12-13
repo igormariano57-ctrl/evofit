@@ -4226,3 +4226,27 @@ document.addEventListener('visibilitychange', () => {
     ativarTelaAcesa();
   }
 });
+
+// ==========================================
+// BLOQUEAR ZOOM DE PINÇA E TOQUE DUPLO
+// ==========================================
+(function bloquearZoomNativo() {
+  const style = document.createElement('style');
+  style.textContent = 'html, body { touch-action: pan-x pan-y; overscroll-behavior: none; }';
+  document.head.appendChild(style);
+
+  document.addEventListener('touchstart', function (e) {
+    if (e.touches.length > 1) {
+      e.preventDefault();
+    }
+  }, { passive: false });
+
+  let ultimoToque = 0;
+  document.addEventListener('touchend', function (e) {
+    const agora = Date.now();
+    if (agora - ultimoToque <= 300) {
+      e.preventDefault();
+    }
+    ultimoToque = agora;
+  }, { passive: false });
+})();

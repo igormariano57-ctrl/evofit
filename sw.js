@@ -1,4 +1,4 @@
-﻿const CACHE_NAME = 'evofit-v3';
+﻿const CACHE_NAME = 'evofit-v4';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -43,4 +43,5 @@ self.addEventListener('fetch', event => {
     })
   );
 });
+
 
