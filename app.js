@@ -4252,3 +4252,26 @@ document.addEventListener('visibilitychange', () => {
 })();
 
 
+
+// ==========================================
+// CENTRALIZAR FORMULÁRIOS E CARTÕES DE PERFIL
+// ==========================================
+(function centralizarFormularios() {
+  const style = document.createElement('style');
+  style.textContent = `
+    main, section, form, .card, [class*="perfil"], [class*="profile"], [class*="form"] {
+      margin-left: auto !important;
+      margin-right: auto !important;
+    }
+    form, .card {
+      width: 100% !important;
+      max-width: 100% !important;
+    }
+    form > div, .form-group, .input-group {
+      width: 100% !important;
+      margin-left: 0 !important;
+      margin-right: 0 !important;
+    }
+  `;
+  document.head.appendChild(style);
+})();
