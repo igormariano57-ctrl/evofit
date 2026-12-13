@@ -680,10 +680,10 @@ const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_mFewNMnDrKOgxvTlInAbmg_jMEnBGh
       schemaVersion: 1,
       updated_at: new Date().toISOString(),
       profile: {
-        nome: 'Igor',
+        nome: 'Atleta',
         sexo: 'masculino',
-        dataNascimento: '1995-05-14',
-        alturaCm: 169,
+        dataNascimento: '1995-01-01',
+        alturaCm: 170,
         objetivo: 'hipertrofia',
         metaAguaMl: 2500,
       },
@@ -1170,11 +1170,16 @@ const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_mFewNMnDrKOgxvTlInAbmg_jMEnBGh
      ======================================================================== */
 
   function getCloudProfileId() {
-    return localStorage.getItem(CLOUD_PROFILE_STORAGE_KEY) || 'perfil_igor';
+    let saved = localStorage.getItem(CLOUD_PROFILE_STORAGE_KEY);
+    if (!saved) {
+      saved = 'perfil_' + Math.random().toString(36).substring(2, 8);
+      localStorage.setItem(CLOUD_PROFILE_STORAGE_KEY, saved);
+    }
+    return saved;
   }
 
   function setCloudProfileId(id) {
-    const cleaned = String(id || '').trim() || 'perfil_igor';
+    const cleaned = String(id || '').trim() || getCloudProfileId();
     localStorage.setItem(CLOUD_PROFILE_STORAGE_KEY, cleaned);
     return cleaned;
   }
@@ -2778,11 +2783,7 @@ const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_mFewNMnDrKOgxvTlInAbmg_jMEnBGh
 
               <div class="field">
                 <label for="cloud-profile-input" class="field-label">Chave de Perfil na Nuvem (perfil_id)</label>
-                <div style="display:flex;gap:6px;margin-bottom:6px">
-                  <button type="button" class="filter-btn${cloudKey === 'perfil_igor' ? ' is-active' : ''}" data-action="set-cloud-profile" data-profile="perfil_igor">perfil_igor</button>
-                  <button type="button" class="filter-btn${cloudKey === 'perfil_amanda' ? ' is-active' : ''}" data-action="set-cloud-profile" data-profile="perfil_amanda">perfil_amanda</button>
-                </div>
-                <input type="text" id="cloud-profile-input" class="input font-mono-num" value="${escapeHtml(cloudKey)}" placeholder="Ex: perfil_igor" />
+                <input type="text" id="cloud-profile-input" class="input font-mono-num" value="${escapeHtml(cloudKey)}" placeholder="Ex: perfil_seu_nome" />
               </div>
 
               <button type="button" class="btn btn-primary btn-block" data-action="sync-now">
@@ -4282,3 +4283,170 @@ document.addEventListener('visibilitychange', () => {
   document.head.appendChild(style);
 })();
 
+
+
+// ==========================================
+// CADASTRO INICIAL GENÉRICO E BACKUP JSON
+// ==========================================
+(function iniciarOnboardingGenerico() {
+  function obterChaveEstadoPrincipal() {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.toLowerCase().includes('evofit') && k !== 'evofit_theme') {
+        try {
+          const parsed = JSON.parse(localStorage.getItem(k));
+          if (parsed && parsed.profile && typeof parsed.profile.nome === 'string') {
+            return { key: k, data: parsed };
+          }
+        } catch (e) {}
+      }
+    }
+    return null;
+  }
+
+  function exibirModalCadastro() {
+    const encontrado = obterChaveEstadoPrincipal();
+    if (!encontrado) return;
+    const nomeAtual = (encontrado.data.profile.nome || '').trim();
+    if (nomeAtual && nomeAtual.toLowerCase() !== 'atleta') return;
+    if (document.getElementById('evofit-onboarding-modal')) return;
+
+    const overlay = document.createElement('div');
+    overlay.id = 'evofit-onboarding-modal';
+    overlay.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,0.85);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:16px;';
+
+    overlay.innerHTML = `
+      <div style="width:100%;max-width:400px;background:var(--bg-card,#1e293b);color:var(--text-primary,#f8fafc);border:1px solid rgba(16,185,129,0.3);border-radius:16px;padding:24px;box-shadow:0 20px 25px -5px rgba(0,0,0,0.5);">
+        <div style="text-align:center;margin-bottom:18px;">
+          <span style="display:inline-block;padding:4px 10px;border-radius:999px;background:rgba(16,185,129,0.15);color:#10b981;font-size:0.75rem;font-weight:700;letter-spacing:0.04em;margin-bottom:8px;">BEM-VINDO AO EVOFIT</span>
+          <h2 style="font-size:1.25rem;font-weight:700;margin:0 0 6px;">Crie seu Perfil de Atleta</h2>
+          <p style="font-size:0.85rem;opacity:0.8;margin:0;">Seus treinos e evolução ficam salvos diretamente neste aparelho.</p>
+        </div>
+        <form id="evofit-onboarding-form" style="display:flex;flex-direction:column;gap:12px;">
+          <div>
+            <label style="display:block;font-size:0.8rem;font-weight:600;margin-bottom:4px;">Seu Nome ou Apelido *</label>
+            <input type="text" id="onb-nome" required placeholder="Ex: Carlos" style="width:100%;padding:10px 12px;border-radius:10px;border:1px solid rgba(148,163,184,0.3);background:rgba(15,23,42,0.5);color:inherit;font-size:0.95rem;box-sizing:border-box;" />
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+            <div>
+              <label style="display:block;font-size:0.8rem;font-weight:600;margin-bottom:4px;">Sexo</label>
+              <select id="onb-sexo" style="width:100%;padding:10px 12px;border-radius:10px;border:1px solid rgba(148,163,184,0.3);background:rgba(15,23,42,0.5);color:inherit;font-size:0.9rem;box-sizing:border-box;">
+                <option value="masculino">Masculino</option>
+                <option value="feminino">Feminino</option>
+              </select>
+            </div>
+            <div>
+              <label style="display:block;font-size:0.8rem;font-weight:600;margin-bottom:4px;">Altura (cm)</label>
+              <input type="number" id="onb-altura" value="170" min="100" max="250" style="width:100%;padding:10px 12px;border-radius:10px;border:1px solid rgba(148,163,184,0.3);background:rgba(15,23,42,0.5);color:inherit;font-size:0.9rem;box-sizing:border-box;" />
+            </div>
+          </div>
+          <div>
+            <label style="display:block;font-size:0.8rem;font-weight:600;margin-bottom:4px;">Objetivo Principal</label>
+            <select id="onb-objetivo" style="width:100%;padding:10px 12px;border-radius:10px;border:1px solid rgba(148,163,184,0.3);background:rgba(15,23,42,0.5);color:inherit;font-size:0.9rem;box-sizing:border-box;">
+              <option value="hipertrofia">Hipertrofia Muscular</option>
+              <option value="emagrecimento">Emagrecimento / Definição</option>
+              <option value="condicionamento">Condicionamento & Saúde</option>
+              <option value="forca">Ganho de Força</option>
+            </select>
+          </div>
+          <button type="submit" style="margin-top:6px;width:100%;padding:12px;border:none;border-radius:10px;background:#10b981;color:#fff;font-weight:700;font-size:0.95rem;cursor:pointer;">
+            Começar Meus Treinos
+          </button>
+        </form>
+      </div>
+    `;
+
+    document.body.appendChild(overlay);
+
+    document.getElementById('evofit-onboarding-form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      const novoNome = document.getElementById('onb-nome').value.trim();
+      if (!novoNome) return;
+
+      const atual = obterChaveEstadoPrincipal();
+      if (atual) {
+        atual.data.profile.nome = novoNome;
+        atual.data.profile.sexo = document.getElementById('onb-sexo').value;
+        atual.data.profile.alturaCm = Number(document.getElementById('onb-altura').value) || 170;
+        atual.data.profile.objetivo = document.getElementById('onb-objetivo').value;
+        atual.data.updated_at = new Date().toISOString();
+        localStorage.setItem(atual.key, JSON.stringify(atual.data));
+
+        const slug = novoNome.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '_');
+        const sufixo = Math.random().toString(36).substring(2, 6);
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (k && k.includes('cloud') && k.includes('profile')) {
+            localStorage.setItem(k, 'perfil_' + slug + '_' + sufixo);
+          }
+        }
+      }
+      overlay.remove();
+      window.location.reload();
+    });
+  }
+
+  function injetarBotoesBackupNaAbaPerfil() {
+    const cloudInput = document.getElementById('cloud-profile-input');
+    if (!cloudInput || document.getElementById('evofit-local-backup-box')) return;
+
+    const cardPai = cloudInput.closest('section') || cloudInput.parentElement;
+    if (!cardPai) return;
+
+    const box = document.createElement('div');
+    box.id = 'evofit-local-backup-box';
+    box.style.cssText = 'margin-top:16px;padding-top:14px;border-top:1px solid rgba(148,163,184,0.2);display:flex;flex-direction:column;gap:8px;';
+    box.innerHTML = `
+      <span style="font-size:0.8rem;font-weight:600;opacity:0.85;">Backup Manual no Aparelho (Arquivo JSON)</span>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <button type="button" id="btn-exportar-json" class="btn" style="padding:9px;border-radius:8px;border:1px solid rgba(16,185,129,0.4);background:rgba(16,185,129,0.1);color:#10b981;font-size:0.82rem;font-weight:600;cursor:pointer;">Exportar Dados</button>
+        <button type="button" id="btn-importar-json" class="btn" style="padding:9px;border-radius:8px;border:1px solid rgba(148,163,184,0.3);background:transparent;color:inherit;font-size:0.82rem;font-weight:600;cursor:pointer;">Importar Dados</button>
+      </div>
+      <input type="file" id="input-importar-json" accept=".json,application/json" style="display:none;" />
+    `;
+    cardPai.appendChild(box);
+
+    document.getElementById('btn-exportar-json').addEventListener('click', () => {
+      const encontrado = obterChaveEstadoPrincipal();
+      if (!encontrado) return;
+      const blob = new Blob([JSON.stringify(encontrado.data, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const nomeLimpo = (encontrado.data.profile.nome || 'atleta').toLowerCase().replace(/\s+/g, '_');
+      a.href = url;
+      a.download = `evofit_backup_${nomeLimpo}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    const fileInput = document.getElementById('input-importar-json');
+    document.getElementById('btn-importar-json').addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const imported = JSON.parse(ev.target.result);
+          const encontrado = obterChaveEstadoPrincipal();
+          if (imported && imported.profile && encontrado) {
+            localStorage.setItem(encontrado.key, JSON.stringify(imported));
+            alert('Backup restaurado com sucesso! O aplicativo será recarregado.');
+            window.location.reload();
+          } else {
+            alert('Arquivo de backup inválido.');
+          }
+        } catch (err) {
+          alert('Não foi possível ler o arquivo selecionado.');
+        }
+      };
+      reader.readAsText(file);
+    });
+  }
+
+  window.addEventListener('DOMContentLoaded', () => {
+    setTimeout(exibirModalCadastro, 250);
+    const observer = new MutationObserver(() => injetarBotoesBackupNaAbaPerfil());
+    observer.observe(document.body, { childList: true, subtree: true });
+  });
+})();
