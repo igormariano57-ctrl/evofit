@@ -1,0 +1,19 @@
+﻿{
+  "name": "EvoFit",
+  "short_name": "EvoFit",
+  "description": "Gestão de treinos, evolução e biblioteca de exercícios",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b1116",
+  "theme_color": "#10b981",
+  "icons": [
+    {
+      "src": "./icone_evofit.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

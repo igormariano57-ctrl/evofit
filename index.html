@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+    />
+    <title>EvoFit — Treino RPG Offline</title>
+    <link rel="manifest" href="./manifest.json">
+    <link rel="icon" type="image/png" href="./icone_evofit.png">
+    <meta name="theme-color" content="#10b981">
+    <meta
+      name="description"
+      content="Aplicativo fitness gamificado estilo RPG offline-first com treinos por blocos musculares, Body-Builder Bot, biblioteca de exercícios, avaliação física Pollock 7 dobras e sincronização Supabase."
+    />
+    <meta property="og:title" content="EvoFit — Treino RPG Offline" />
+    <meta
+      property="og:description"
+      content="Treinos por blocos musculares, Body-Builder Bot híbrido, cronômetro com alerta sonoro, avaliação Pollock 7 dobras e gamificação RPG."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="theme-color" content="#059669" />
+
+    <!-- Aplica tema imediatamente antes do primeiro paint para evitar flash -->
+    <script>
+      (function () {
+        try {
+          var pref = localStorage.getItem('evofit_theme') || 'system';
+          var prefersDark =
+            window.matchMedia &&
+            window.matchMedia('(prefers-color-scheme: dark)').matches;
+          var isDark = pref === 'dark' || (pref === 'system' && prefersDark);
+          document.documentElement.classList.toggle('dark', isDark);
+          document.documentElement.setAttribute('data-theme-pref', pref);
+        } catch (e) {
+          /* fallback silencioso */
+        }
+      })();
+    </script>
+
+    <!-- Tipografia (com fallback nativo seguro caso abra 100% offline no WebView) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
+      rel="stylesheet"
+    />
+
+    <!-- Tailwind CSS via CDN com fallback completo garantido em ./style.css -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      if (window.tailwind) {
+        window.tailwind.config = {
+          darkMode: 'class',
+          theme: {
+            extend: {
+              fontFamily: {
+                display: [
+                  '"Plus Jakarta Sans"',
+                  'system-ui',
+                  '-apple-system',
+                  'sans-serif',
+                ],
+                sans: ['"DM Sans"', 'system-ui', '-apple-system', 'sans-serif'],
+                mono: [
+                  '"JetBrains Mono"',
+                  'ui-monospace',
+                  'SFMono-Regular',
+                  'monospace',
+                ],
+              },
+            },
+          },
+        };
+      }
+    </script>
+
+    <!-- Lucide Icons via CDN (fallback SVG embutido no app.js quando offline) -->
+    <script src="https://unpkg.com/lucide@latest" defer></script>
+
+    <!-- SDK Supabase v2 via CDN (modo offline seguro se indisponível) -->
+    <script
+      src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"
+      defer
+    ></script>
+
+    <!-- Folha de estilos local com suporte completo a Claro / Escuro / Sistema e modo offline -->
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <div id="evofit-shell" class="app-shell">
+      <!-- Cabeçalho compacto (3 zonas no desktop, limpo no mobile) -->
+      <header class="app-header" role="banner">
+        <div class="app-header-inner">
+          <div class="header-brand">
+            <a
+              href="#hoje"
+              id="brand-home-link"
+              class="brand-link"
+              aria-label="EvoFit — Ir para a tela Hoje"
+            >
+              <span class="brand-mark" aria-hidden="true">
+                <svg viewBox="0 0 28 28" width="24" height="24" fill="none">
+                  <rect
+                    x="2"
+                    y="2"
+                    width="24"
+                    height="24"
+                    rx="7"
+                    fill="currentColor"
+                  />
+                  <path
+                    d="M8.5 18.5L12.5 9.5L15.5 15L19.5 9.5"
+                    stroke="#FFFFFF"
+                    stroke-width="2.4"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                  <circle cx="19.5" cy="18.5" r="2" fill="#FFFFFF" />
+                </svg>
+              </span>
+              <span class="brand-wordmark">EvoFit</span>
+            </a>
+          </div>
+
+          <!-- Navegação Desktop (oculta no mobile, onde vigora a barra inferior) -->
+          <nav
+            id="desktop-nav"
+            class="desktop-nav"
+            aria-label="Navegação principal desktop"
+          >
+            <button
+              type="button"
+              class="desktop-nav-btn"
+              data-tab="hoje"
+              aria-current="page"
+            >
+              Hoje
+            </button>
+            <button type="button" class="desktop-nav-btn" data-tab="treinos">
+              Treinos
+            </button>
+            <button type="button" class="desktop-nav-btn" data-tab="biblioteca">
+              Biblioteca
+            </button>
+            <button type="button" class="desktop-nav-btn" data-tab="evolucao">
+              Evolução
+            </button>
+            <button type="button" class="desktop-nav-btn" data-tab="perfil">
+              Perfil
+            </button>
+          </nav>
+
+          <!-- Ações discretas: status da nuvem + atalho rápido de tema -->
+          <div class="header-actions">
+            <button
+              type="button"
+              id="header-cloud-btn"
+              class="icon-action-btn"
+              aria-label="Status da sincronização na nuvem"
+              title="Sincronização Supabase"
+            >
+              <span id="header-cloud-icon" aria-hidden="true"></span>
+            </button>
+            <button
+              type="button"
+              id="header-theme-btn"
+              class="icon-action-btn"
+              aria-label="Alternar tema (Claro, Escuro, Sistema)"
+              title="Alternar tema"
+            >
+              <span id="header-theme-icon" aria-hidden="true"></span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <!-- Área principal dinâmica -->
+      <main id="app-main" class="app-main" role="main">
+        <div id="tab-content" class="app-container" aria-live="polite">
+          <!-- Renderizado por ./app.js -->
+        </div>
+      </main>
+
+      <!-- Dock flutuante do Cronômetro de Descanso (visível apenas quando ativo) -->
+      <aside
+        id="rest-timer-dock"
+        class="rest-timer-dock hidden"
+        aria-label="Cronômetro de descanso"
+      ></aside>
+
+      <!-- Barra de navegação inferior mobile (5 abas na zona natural do polegar) -->
+      <nav
+        id="bottom-nav"
+        class="bottom-nav"
+        aria-label="Navegação principal mobile"
+      >
+        <button
+          type="button"
+          class="bottom-nav-btn is-active"
+          data-tab="hoje"
+          aria-current="page"
+        >
+          <span class="bottom-nav-icon" data-icon="flame" aria-hidden="true"></span>
+          <span class="bottom-nav-label">Hoje</span>
+        </button>
+        <button type="button" class="bottom-nav-btn" data-tab="treinos">
+          <span class="bottom-nav-icon" data-icon="dumbbell" aria-hidden="true"></span>
+          <span class="bottom-nav-label">Treinos</span>
+        </button>
+        <button type="button" class="bottom-nav-btn" data-tab="biblioteca">
+          <span class="bottom-nav-icon" data-icon="book-open" aria-hidden="true"></span>
+          <span class="bottom-nav-label">Biblioteca</span>
+        </button>
+        <button type="button" class="bottom-nav-btn" data-tab="evolucao">
+          <span class="bottom-nav-icon" data-icon="trending-up" aria-hidden="true"></span>
+          <span class="bottom-nav-label">Evolução</span>
+        </button>
+        <button type="button" class="bottom-nav-btn" data-tab="perfil">
+          <span class="bottom-nav-icon" data-icon="user" aria-hidden="true"></span>
+          <span class="bottom-nav-label">Perfil</span>
+        </button>
+      </nav>
+    </div>
+
+    <!-- Camada de modais / bottom sheets -->
+    <div id="modal-root" class="modal-root hidden" aria-hidden="true"></div>
+
+    <!-- Camada de notificações flutuantes de XP e feedback -->
+    <div
+      id="xp-toast-layer"
+      class="xp-toast-layer"
+      aria-live="polite"
+      aria-atomic="false"
+    ></div>
+
+    <!-- Overlay de celebração de Level Up -->
+    <div
+      id="levelup-overlay"
+      class="levelup-overlay hidden"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="levelup-title"
+    ></div>
+
+    <!-- Biblioteca local de 480 exercícios (carregada obrigatoriamente antes de app.js) -->
+    <script src="./biblioteca.js"></script>
+    <!-- Lógica completa do aplicativo EvoFit -->
+    <script src="./app.js"></script>
+  <script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    });
+  }
+  </script>
+  </body>
+</html>
