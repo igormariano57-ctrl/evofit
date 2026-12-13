@@ -2340,18 +2340,12 @@ const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_mFewNMnDrKOgxvTlInAbmg_jMEnBGh
       })
       .join('');
 
-    const catButtons = ['Todos', ...CATEGORIAS_MUSCULARES]
+    const catOptions = ['Todos', ...CATEGORIAS_MUSCULARES]
       .map(
         (cat) => `
-        <button
-          type="button"
-          class="filter-btn${ui.biblioteca.categoria === cat ? ' is-active' : ''}"
-          data-action="bib-set-cat"
-          data-categoria="${escapeHtml(cat)}"
-          aria-pressed="${ui.biblioteca.categoria === cat}"
-        >
-          ${escapeHtml(cat)}
-        </button>
+        <option value="${escapeHtml(cat)}"${ui.biblioteca.categoria === cat ? ' selected' : ''}>
+          ${cat === 'Todos' ? 'Todas as categorias musculares' : escapeHtml(cat)}
+        </option>
       `
       )
       .join('');
@@ -2382,7 +2376,7 @@ const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_mFewNMnDrKOgxvTlInAbmg_jMEnBGh
             />
           </div>
 
-          <div class="segmented" style="width:auto;min-width:280px" role="group" aria-label="Filtrar por modalidade">
+          <div class="segmented bib-mod-segmented" role="group" aria-label="Filtrar por modalidade">
             ${[
               { id: 'todos', label: 'Todos' },
               { id: 'musculacao', label: 'Musculação' },
@@ -2405,8 +2399,11 @@ const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_mFewNMnDrKOgxvTlInAbmg_jMEnBGh
           </div>
         </div>
 
-        <div class="filter-bar-scroll" role="group" aria-label="Filtrar pelas 13 categorias musculares">
-          ${catButtons}
+        <div class="field" style="margin:0">
+          <label for="bib-cat-select" class="field-label">Grupo Muscular</label>
+          <select id="bib-cat-select" class="select" aria-label="Filtrar pelas 13 categorias musculares">
+            ${catOptions}
+          </select>
         </div>
       </section>
 
@@ -3358,6 +3355,16 @@ const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_mFewNMnDrKOgxvTlInAbmg_jMEnBGh
   }
 
   function bindDynamicFormListeners() {
+    // Filtro dropdown de categoria muscular na Biblioteca
+    const bibCatSelect = document.getElementById('bib-cat-select');
+    if (bibCatSelect) {
+      bibCatSelect.addEventListener('change', (e) => {
+        ui.biblioteca.categoria = e.target.value || 'Todos';
+        ui.biblioteca.pageSize = 24;
+        renderCurrentTab();
+      });
+    }
+
     // Adicionar suplemento
     const supForm = document.getElementById('add-supplement-form');
     if (supForm) {
@@ -4315,6 +4322,7 @@ document.addEventListener('visibilitychange', () => {
     }
 
     /* Sub-abas da tela Treinos (Minhas Fichas / Body-Builder Bot / Cardio) sem corte */
+    .segmented.bib-mod-segmented { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
     .segmented {
       display: grid !important;
       grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
@@ -4522,5 +4530,6 @@ document.addEventListener('visibilitychange', () => {
     observer.observe(document.body, { childList: true, subtree: true });
   });
 })();
+
 
 
