@@ -4255,27 +4255,50 @@ document.addEventListener('visibilitychange', () => {
 
 
 // ==========================================
-// CENTRALIZAR FORMULÁRIOS E CARTÕES DE PERFIL
+// CENTRALIZAR FORMULÁRIOS E AJUSTAR SUB-ABAS
 // ==========================================
 (function centralizarFormularios() {
   const style = document.createElement('style');
   style.textContent = `
+    .app-shell {
+      width: 100% !important;
+      max-width: 100vw !important;
+      overflow-x: hidden !important;
+    }
+
+    main.app-main {
+      width: 100% !important;
+      max-width: 100vw !important;
+      padding-left: 16px !important;
+      padding-right: 16px !important;
+      margin-left: 0 !important;
+      margin-right: 0 !important;
+      box-sizing: border-box !important;
+    }
+
+    .app-container,
     .page-intro,
     .dashboard-layout,
     .dashboard-main-col,
     .dashboard-side-col {
       width: 100% !important;
       max-width: 100% !important;
+      min-width: 0 !important;
       margin-left: auto !important;
       margin-right: auto !important;
+      padding-left: 0 !important;
+      padding-right: 0 !important;
       box-sizing: border-box !important;
     }
 
     section.card {
       width: 100% !important;
       max-width: 100% !important;
+      min-width: 0 !important;
       margin-left: auto !important;
       margin-right: auto !important;
+      padding-left: 16px !important;
+      padding-right: 16px !important;
       box-sizing: border-box !important;
       overflow-x: hidden !important;
     }
@@ -4291,18 +4314,35 @@ document.addEventListener('visibilitychange', () => {
       box-sizing: border-box !important;
     }
 
+    /* Sub-abas da tela Treinos (Minhas Fichas / Body-Builder Bot / Cardio) sem corte */
+    .segmented {
+      display: grid !important;
+      grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+      gap: 6px !important;
+      width: 100% !important;
+      max-width: 100% !important;
+      padding: 5px !important;
+      overflow: visible !important;
+      box-sizing: border-box !important;
+    }
+
+    .segmented .segmented-btn {
+      width: 100% !important;
+      min-width: 0 !important;
+      padding: 8px 6px !important;
+      font-size: 0.78rem !important;
+      line-height: 1.2 !important;
+      white-space: normal !important;
+      word-break: break-word !important;
+      text-align: center !important;
+      display: flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      min-height: 40px !important;
+      box-sizing: border-box !important;
+    }
+
     @media (max-width: 640px) {
-      main, .app-main, .container {
-        padding-left: 14px !important;
-        padding-right: 14px !important;
-        box-sizing: border-box !important;
-      }
-
-      section.card {
-        padding-left: 16px !important;
-        padding-right: 16px !important;
-      }
-
       #profile-form .grid-2,
       #profile-form .grid-3 {
         display: grid !important;
@@ -4482,4 +4522,5 @@ document.addEventListener('visibilitychange', () => {
     observer.observe(document.body, { childList: true, subtree: true });
   });
 })();
+
 
