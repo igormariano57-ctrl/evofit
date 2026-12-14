@@ -1,9 +1,9 @@
-﻿const CACHE_NAME = 'evofit-v25';
+﻿const CACHE_NAME = 'evofit-v26';
 const CORE_ASSETS = [
   './',
   './index.html',
   './styles.css',
-  './app.js?v=25',
+  './app.js?v=26',
   './biblioteca.js',
   './manifest.json',
   './icone_evofit.png'
@@ -43,6 +43,7 @@ self.addEventListener('fetch', event => {
     })
   );
 });
+
 
 
 

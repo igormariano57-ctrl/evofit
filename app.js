@@ -1890,11 +1890,23 @@ const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_mFewNMnDrKOgxvTlInAbmg_jMEnBGh
       let dragFromIdx = null;
       let dragOverIdx = null;
       let startY = 0;
+      let lastClientY = 0;
+      let startScrollTop = 0;
       let activeCard = null;
+      let activeCardHeight = 0;
+      let autoScrollRaf = null;
 
       const cards = () => Array.from(container.querySelectorAll('[data-ed-card-idx]'));
 
+      const stopAutoScroll = () => {
+        if (autoScrollRaf !== null) {
+          cancelAnimationFrame(autoScrollRaf);
+          autoScrollRaf = null;
+        }
+      };
+
       const resetVisuals = () => {
+        stopAutoScroll();
         cards().forEach((c) => {
           c.style.transform = '';
           c.style.zIndex = '';
@@ -1905,30 +1917,78 @@ const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_mFewNMnDrKOgxvTlInAbmg_jMEnBGh
         });
       };
 
-      const updateTarget = (clientY) => {
-        if (activeCard) {
-          const dy = clientY - startY;
-          activeCard.style.transform = `translateY(${dy}px) scale(1.02)`;
-        }
+      const updateLayoutAndTarget = (clientY) => {
+        if (dragFromIdx === null || !activeCard) return;
+        lastClientY = clientY;
+
+        const scrollDelta = overlay.scrollTop - startScrollTop;
+        const dy = clientY - startY + scrollDelta;
+        activeCard.style.transform = `translateY(${dy}px) scale(1.02)`;
+
         const all = cards();
-        let closestIdx = dragFromIdx;
+        let targetIdx = dragFromIdx;
+
+        all.forEach((card) => {
+          const idx = Number(card.getAttribute('data-ed-card-idx'));
+          if (idx === dragFromIdx) return;
+          const rect = card.getBoundingClientRect();
+          const midY = rect.top + rect.height / 2;
+          if (dragFromIdx < idx && clientY > midY) {
+            targetIdx = Math.max(targetIdx, idx);
+          } else if (dragFromIdx > idx && clientY < midY) {
+            targetIdx = Math.min(targetIdx, idx);
+          }
+        });
+
+        dragOverIdx = targetIdx;
+
+        const shiftPx = activeCardHeight + 10;
         all.forEach((card) => {
           const idx = Number(card.getAttribute('data-ed-card-idx'));
           card.style.outline = '';
           if (idx === dragFromIdx) return;
-          const rect = card.getBoundingClientRect();
-          const midY = rect.top + rect.height / 2;
-          if ((dragFromIdx < idx && clientY > midY) || (dragFromIdx > idx && clientY < midY)) {
-            closestIdx = idx;
+
+          card.style.transition = 'transform 140ms ease';
+          if (dragFromIdx < dragOverIdx && idx > dragFromIdx && idx <= dragOverIdx) {
+            card.style.transform = `translateY(-${shiftPx}px)`;
+          } else if (dragFromIdx > dragOverIdx && idx < dragFromIdx && idx >= dragOverIdx) {
+            card.style.transform = `translateY(${shiftPx}px)`;
+          } else {
+            card.style.transform = '';
+          }
+
+          if (idx === dragOverIdx && dragOverIdx !== dragFromIdx) {
+            card.style.outline = '2px solid var(--accent-primary, #10b981)';
           }
         });
-        dragOverIdx = closestIdx;
-        if (dragOverIdx !== null && dragOverIdx !== dragFromIdx) {
-          const targetCard = container.querySelector(`[data-ed-card-idx="${dragOverIdx}"]`);
-          if (targetCard) {
-            targetCard.style.outline = '2px solid var(--accent-primary, #10b981)';
+      };
+
+      const startAutoScrollLoop = () => {
+        const step = () => {
+          if (dragFromIdx === null) return;
+          const vh = window.innerHeight || document.documentElement.clientHeight;
+          const edgeZone = 95;
+          let scrollSpeed = 0;
+
+          if (lastClientY < edgeZone) {
+            const intensity = 1 - Math.max(0, lastClientY) / edgeZone;
+            scrollSpeed = -Math.ceil(7 + intensity * 18);
+          } else if (lastClientY > vh - edgeZone) {
+            const intensity = 1 - Math.max(0, vh - lastClientY) / edgeZone;
+            scrollSpeed = Math.ceil(7 + intensity * 18);
           }
-        }
+
+          if (scrollSpeed !== 0) {
+            const prevTop = overlay.scrollTop;
+            overlay.scrollTop += scrollSpeed;
+            if (overlay.scrollTop !== prevTop) {
+              updateLayoutAndTarget(lastClientY);
+            }
+          }
+          autoScrollRaf = requestAnimationFrame(step);
+        };
+        stopAutoScroll();
+        autoScrollRaf = requestAnimationFrame(step);
       };
 
       container.querySelectorAll('[data-drag-handle]').forEach((handle) => {
@@ -1939,13 +1999,17 @@ const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_mFewNMnDrKOgxvTlInAbmg_jMEnBGh
           dragFromIdx = idx;
           dragOverIdx = idx;
           startY = clientY;
+          lastClientY = clientY;
+          startScrollTop = overlay.scrollTop;
           activeCard = container.querySelector(`[data-ed-card-idx="${idx}"]`);
           if (activeCard) {
+            activeCardHeight = activeCard.getBoundingClientRect().height;
             activeCard.style.transition = 'none';
             activeCard.style.zIndex = '50';
-            activeCard.style.opacity = '0.92';
-            activeCard.style.boxShadow = '0 12px 28px rgba(0,0,0,0.45)';
+            activeCard.style.opacity = '0.94';
+            activeCard.style.boxShadow = '0 14px 30px rgba(0,0,0,0.5)';
           }
+          startAutoScrollLoop();
         };
 
         const endDrag = () => {
@@ -1960,28 +2024,19 @@ const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_mFewNMnDrKOgxvTlInAbmg_jMEnBGh
           }
         };
 
-        // Suporte nativo a toque (Android WebView / Chrome)
-        handle.addEventListener(
-          'touchstart',
-          (e) => {
-            if (!e.touches || !e.touches[0]) return;
-            e.preventDefault();
-            e.stopPropagation();
-            startDrag(Number(handle.getAttribute('data-drag-handle')), e.touches[0].clientY);
-          },
-          { passive: false }
-        );
+        handle.addEventListener('touchstart', (e) => {
+          if (!e.touches || !e.touches[0]) return;
+          e.preventDefault();
+          e.stopPropagation();
+          startDrag(Number(handle.getAttribute('data-drag-handle')), e.touches[0].clientY);
+        }, { passive: false });
 
-        handle.addEventListener(
-          'touchmove',
-          (e) => {
-            if (dragFromIdx === null || !e.touches || !e.touches[0]) return;
-            e.preventDefault();
-            e.stopPropagation();
-            updateTarget(e.touches[0].clientY);
-          },
-          { passive: false }
-        );
+        handle.addEventListener('touchmove', (e) => {
+          if (dragFromIdx === null || !e.touches || !e.touches[0]) return;
+          e.preventDefault();
+          e.stopPropagation();
+          updateLayoutAndTarget(e.touches[0].clientY);
+        }, { passive: false });
 
         handle.addEventListener('touchend', () => {
           if (dragFromIdx !== null) endDrag();
@@ -1991,14 +2046,13 @@ const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_mFewNMnDrKOgxvTlInAbmg_jMEnBGh
           if (dragFromIdx !== null) endDrag();
         });
 
-        // Suporte a mouse / desktop
         handle.addEventListener('mousedown', (e) => {
           if (e.button !== 0) return;
           e.preventDefault();
           startDrag(Number(handle.getAttribute('data-drag-handle')), e.clientY);
 
           const onMouseMove = (mv) => {
-            if (dragFromIdx !== null) updateTarget(mv.clientY);
+            if (dragFromIdx !== null) updateLayoutAndTarget(mv.clientY);
           };
           const onMouseUp = () => {
             window.removeEventListener('mousemove', onMouseMove);
@@ -2010,6 +2064,7 @@ const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_mFewNMnDrKOgxvTlInAbmg_jMEnBGh
         });
       });
     },
+
     render() {
       if (this.pickerContext) {
         this.renderPicker();
@@ -5310,6 +5365,7 @@ document.addEventListener('visibilitychange', () => {
   });
 
 })();
+
 
 
 
