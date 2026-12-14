@@ -476,6 +476,7 @@ const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_mFewNMnDrKOgxvTlInAbmg_jMEnBGh
           usedIds.add(ex.id);
           exercicios.push({
             exerciseId: ex.id,
+        bisetGroup: ex.bisetGroup || null,
             nome: ex.nome,
             categoria: ex.categoria,
             modalidade: ex.modalidade,
@@ -1613,9 +1614,17 @@ const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_mFewNMnDrKOgxvTlInAbmg_jMEnBGh
                     <div class="xp-fill" style="width:${waterPct}%;background:var(--sky)"></div>
                   </div>
                 </div>
-                <div style="display:flex;gap:6px">
-                  <button type="button" class="btn btn-secondary btn-sm" style="flex:1" data-action="water-add" data-delta="250">+250 ml</button>
-                  <button type="button" class="icon-action-btn" data-action="water-add" data-delta="-250" aria-label="Subtrair 250 ml de água">${iconSvg('minus', 15)}</button>
+                <div style="display:flex;flex-direction:column;gap:6px;margin-top:8px">
+                  <div style="display:flex;gap:6px">
+                    <input type="number" id="custom-water-ml" class="input font-mono-num" min="0" max="15000" step="50" placeholder="Ex: 500" style="padding:6px 8px;font-size:0.85rem;min-width:0;flex:1" />
+                    <button type="button" class="btn btn-primary btn-sm" data-action="water-custom" data-mode="add">+ Somar</button>
+                    <button type="button" class="btn btn-secondary btn-sm" data-action="water-custom" data-mode="set">Definir</button>
+                  </div>
+                  <div style="display:flex;gap:6px">
+                    <button type="button" class="btn btn-secondary btn-sm" style="flex:1" data-action="water-add" data-delta="250">+250 ml</button>
+                    <button type="button" class="btn btn-secondary btn-sm" style="flex:1" data-action="water-add" data-delta="500">+500 ml</button>
+                    <button type="button" class="icon-action-btn" data-action="water-add" data-delta="-250" aria-label="Subtrair 250 ml de água">${iconSvg('minus', 15)}</button>
+                  </div>
                 </div>
               </div>
 
@@ -1775,6 +1784,7 @@ const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_mFewNMnDrKOgxvTlInAbmg_jMEnBGh
         modalidade: ex.modalidade || 'musculacao',
         equipamento: ex.equipamento || '',
         gif: ex.gif || '',
+        bisetGroup: null,
         series: ex.modalidade === 'aerobico' ? 1 : Number(cfg.series) || 3,
         reps: ex.modalidade === 'aerobico' ? '15-20 min' : String(cfg.reps || '10-12'),
         descanso: ex.modalidade === 'aerobico' ? 30 : Number(cfg.descanso) || 90,
@@ -1787,7 +1797,7 @@ const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_mFewNMnDrKOgxvTlInAbmg_jMEnBGh
         el = document.createElement('div');
         el.id = 'hybrid-editor-overlay';
         el.style.cssText =
-          'position:fixed;inset:0;z-index:9990;background:rgba(2,6,23,0.84);backdrop-filter:blur(6px);display:none;overflow-y:auto;padding:16px;box-sizing:border-box;';
+          'position:fixed;inset:0;z-index:9990;background:rgba(2,6,23,0.86);backdrop-filter:blur(6px);display:none;overflow-y:auto;padding:14px;box-sizing:border-box;';
         document.body.appendChild(el);
       }
       return el;
@@ -1818,7 +1828,7 @@ const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_mFewNMnDrKOgxvTlInAbmg_jMEnBGh
           id: found.id,
           nome: found.nome || '',
           objetivo: found.objetivo || 'hipertrofia',
-          exercicios: (found.exercicios || []).map((ex) => ({ ...ex })),
+          exercicios: (found.exercicios || []).map((ex) => ({ ...ex, bisetGroup: ex.bisetGroup || null })),
         };
       }
       this.pickerContext = null;
@@ -1835,6 +1845,96 @@ const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_mFewNMnDrKOgxvTlInAbmg_jMEnBGh
       this.render();
     },
 
+    toggleBisetWithNext(idx) {
+      if (!this.editorState) return;
+      const list = this.editorState.exercicios;
+      const curr = list[idx];
+      if (!curr) return;
+
+      if (curr.bisetGroup) {
+        const grp = curr.bisetGroup;
+        list.forEach((item) => {
+          if (item.bisetGroup === grp) item.bisetGroup = null;
+        });
+        this.render();
+        return;
+      }
+
+      const next = list[idx + 1];
+      if (!next) return;
+      if (next.bisetGroup) {
+        const oldGrp = next.bisetGroup;
+        list.forEach((item) => {
+          if (item.bisetGroup === oldGrp) item.bisetGroup = null;
+        });
+      }
+      const newGroup = `bs-${Date.now()}`;
+      curr.bisetGroup = newGroup;
+      next.bisetGroup = newGroup;
+      this.render();
+    },
+
+    moveExercise(fromIdx, toIdx) {
+      if (!this.editorState) return;
+      const list = this.editorState.exercicios;
+      if (fromIdx < 0 || fromIdx >= list.length || toIdx < 0 || toIdx >= list.length || fromIdx === toIdx) return;
+      const [moved] = list.splice(fromIdx, 1);
+      list.splice(toIdx, 0, moved);
+      this.render();
+    },
+
+    bindDragAndDrop(overlay) {
+      const container = overlay.querySelector('#ed-ex-list');
+      if (!container) return;
+
+      let dragFromIdx = null;
+      let dragOverIdx = null;
+
+      const clearHighlights = () => {
+        container.querySelectorAll('[data-ed-card-idx]').forEach((card) => {
+          card.style.opacity = '1';
+          card.style.outline = '';
+        });
+      };
+
+      container.querySelectorAll('[data-drag-handle]').forEach((handle) => {
+        handle.addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          dragFromIdx = Number(handle.getAttribute('data-drag-handle'));
+          dragOverIdx = dragFromIdx;
+          const originCard = container.querySelector(`[data-ed-card-idx="${dragFromIdx}"]`);
+          if (originCard) originCard.style.opacity = '0.55';
+
+          const onPointerMove = (moveEvt) => {
+            const targetEl = document.elementFromPoint(moveEvt.clientX, moveEvt.clientY);
+            const targetCard = targetEl ? targetEl.closest('[data-ed-card-idx]') : null;
+            clearHighlights();
+            if (originCard) originCard.style.opacity = '0.55';
+            if (targetCard) {
+              dragOverIdx = Number(targetCard.getAttribute('data-ed-card-idx'));
+              if (dragOverIdx !== dragFromIdx) {
+                targetCard.style.outline = '2px solid var(--accent-primary, #10b981)';
+              }
+            }
+          };
+
+          const onPointerUp = () => {
+            window.removeEventListener('pointermove', onPointerMove);
+            window.removeEventListener('pointerup', onPointerUp);
+            clearHighlights();
+            if (dragFromIdx !== null && dragOverIdx !== null && dragFromIdx !== dragOverIdx) {
+              this.moveExercise(dragFromIdx, dragOverIdx);
+            }
+            dragFromIdx = null;
+            dragOverIdx = null;
+          };
+
+          window.addEventListener('pointermove', onPointerMove);
+          window.addEventListener('pointerup', onPointerUp);
+        });
+      });
+    },
+
     render() {
       if (this.pickerContext) {
         this.renderPicker();
@@ -1846,10 +1946,49 @@ const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_mFewNMnDrKOgxvTlInAbmg_jMEnBGh
       overlay.style.display = 'block';
       const st = this.editorState;
 
+      const bisetOrder = [];
+      st.exercicios.forEach((ex) => {
+        if (ex.bisetGroup && !bisetOrder.includes(ex.bisetGroup)) {
+          bisetOrder.push(ex.bisetGroup);
+        }
+      });
+
       const itemsHtml = st.exercicios
-        .map(
-          (ex, idx) => `
-          <div class="card card-tight" style="display:flex;flex-direction:column;gap:10px;border:1px solid var(--border-hairline)">
+        .map((ex, idx) => {
+          const prev = st.exercicios[idx - 1];
+          const next = st.exercicios[idx + 1];
+          const isSameAsPrev = ex.bisetGroup && prev && prev.bisetGroup === ex.bisetGroup;
+          const isSameAsNext = ex.bisetGroup && next && next.bisetGroup === ex.bisetGroup;
+          const inBiset = Boolean(isSameAsPrev || isSameAsNext);
+          const bsNum = inBiset ? bisetOrder.indexOf(ex.bisetGroup) + 1 : 0;
+          const bsSuffix = isSameAsPrev ? 'B' : 'A';
+
+          const bisetBadge = inBiset
+            ? `<span style="display:inline-flex;align-items:center;gap:4px;background:rgba(16,185,129,0.16);color:#34d399;border:1px solid rgba(16,185,129,0.35);font-size:0.72rem;font-weight:800;padding:2px 8px;border-radius:999px;margin-bottom:6px">BI-SET ${bsNum}${bsSuffix}</span>`
+            : '';
+
+          const bisetBtn = inBiset
+            ? `<button type="button" class="btn btn-secondary btn-sm" data-action="ed-biset" data-idx="${idx}" style="color:#fbbf24">Desfazer Bi-set</button>`
+            : next
+            ? `<button type="button" class="btn btn-secondary btn-sm" data-action="ed-biset" data-idx="${idx}">+ Bi-set ↓</button>`
+            : '';
+
+          return `
+          <div class="card card-tight" data-ed-card-idx="${idx}" style="display:flex;flex-direction:column;gap:10px;border:1px solid ${
+            inBiset ? 'rgba(16,185,129,0.45)' : 'var(--border-hairline)'
+          };${isSameAsPrev ? 'margin-top:-4px;border-top-style:dashed;' : ''}">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+              <div style="display:flex;align-items:center;gap:8px">
+                <span data-drag-handle="${idx}" style="touch-action:none;cursor:grab;user-select:none;display:inline-flex;align-items:center;gap:4px;padding:4px 8px;border-radius:6px;background:rgba(148,163,184,0.12);color:var(--text-secondary);font-size:0.76rem;font-weight:700">⠿ Arrastar</span>
+                ${bisetBadge}
+              </div>
+              <div style="display:flex;gap:4px">
+                <button type="button" class="btn btn-secondary btn-sm" data-action="ed-move" data-dir="-1" data-idx="${idx}" ${idx === 0 ? 'disabled' : ''}>↑</button>
+                <button type="button" class="btn btn-secondary btn-sm" data-action="ed-move" data-dir="1" data-idx="${idx}" ${idx === st.exercicios.length - 1 ? 'disabled' : ''}>↓</button>
+                <button type="button" class="icon-action-btn" data-action="ed-remove" data-idx="${idx}" aria-label="Remover">${iconSvg('trash', 14)}</button>
+              </div>
+            </div>
+
             <div style="display:flex;align-items:flex-start;gap:10px;width:100%">
               <div style="flex-shrink:0">${renderGifFrame(ex, true)}</div>
               <div style="flex:1;min-width:0">
@@ -1873,15 +2012,13 @@ const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_mFewNMnDrKOgxvTlInAbmg_jMEnBGh
               </div>
             </div>
 
-            <div style="display:flex;gap:6px;justify-content:flex-end;border-top:1px solid var(--border-hairline);padding-top:8px">
-              <button type="button" class="btn btn-secondary btn-sm" data-action="ed-move" data-dir="-1" data-idx="${idx}" ${idx === 0 ? 'disabled' : ''}>↑</button>
-              <button type="button" class="btn btn-secondary btn-sm" data-action="ed-move" data-dir="1" data-idx="${idx}" ${idx === st.exercicios.length - 1 ? 'disabled' : ''}>↓</button>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;border-top:1px solid var(--border-hairline);padding-top:8px">
               <button type="button" class="btn btn-secondary btn-sm" style="flex:1" data-action="ed-replace" data-idx="${idx}">Trocar Exercício</button>
-              <button type="button" class="icon-action-btn" data-action="ed-remove" data-idx="${idx}" aria-label="Remover">${iconSvg('trash', 14)}</button>
+              ${bisetBtn}
             </div>
           </div>
-        `
-        )
+        `;
+        })
         .join('');
 
       overlay.innerHTML = `
@@ -1907,11 +2044,13 @@ const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_mFewNMnDrKOgxvTlInAbmg_jMEnBGh
           </div>
 
           <div style="display:flex;flex-direction:column;gap:10px">
-            <div style="display:flex;align-items:center;justify-content:space-between">
-              <span class="field-label" style="margin:0">Exercícios da Ficha (${st.exercicios.length})</span>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+              <span class="field-label" style="margin:0">Exercícios (${st.exercicios.length}) · Segure ⠿ para arrastar</span>
               <button type="button" class="btn btn-primary btn-sm" data-action="ed-add">+ Adicionar Exercício</button>
             </div>
-            ${itemsHtml || '<div class="card card-tight"><p style="color:var(--text-muted);font-size:0.88rem;margin:0">Nenhum exercício adicionado ainda. Toque em "+ Adicionar Exercício" para montar seu treino.</p></div>'}
+            <div id="ed-ex-list" style="display:flex;flex-direction:column;gap:10px">
+              ${itemsHtml || '<div class="card card-tight"><p style="color:var(--text-muted);font-size:0.88rem;margin:0">Nenhum exercício adicionado ainda. Toque em "+ Adicionar Exercício" para montar seu treino.</p></div>'}
+            </div>
           </div>
 
           <div style="display:flex;gap:10px;margin-top:4px">
@@ -1939,6 +2078,8 @@ const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_mFewNMnDrKOgxvTlInAbmg_jMEnBGh
           }
         });
       });
+
+      this.bindDragAndDrop(overlay);
     },
 
     renderPicker() {
@@ -1951,7 +2092,7 @@ const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_mFewNMnDrKOgxvTlInAbmg_jMEnBGh
       const filtered = catalog.filter((ex) => {
         if (ctx.categoria !== 'Todos' && ex.categoria !== ctx.categoria) return false;
         if (q) {
-          const hay = normalizeText(`${ex.nome} ${ex.categoria} ${ex.equipamento}`);
+          const hay = normalizeText(` ${ex.categoria} ${ex.equipamento}`);
           if (!hay.includes(q)) return false;
         }
         return true;
@@ -1968,7 +2109,7 @@ const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_mFewNMnDrKOgxvTlInAbmg_jMEnBGh
         .join('');
 
       const listHtml = filtered
-        .slice(0, 60)
+        .slice(0, 70)
         .map(
           (ex) => `
           <div style="display:flex;flex-direction:column;gap:10px;padding:12px;border:1px solid var(--border-hairline);border-radius:10px;background:var(--bg-surface)">
@@ -1992,13 +2133,13 @@ const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_mFewNMnDrKOgxvTlInAbmg_jMEnBGh
           <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
             <div>
               <h2 class="section-title">${ctx.replaceIndex >= 0 ? 'Trocar Exercício' : 'Adicionar Exercício'}</h2>
-              <div class="meta-line">Escolha qualquer exercício da biblioteca (${filtered.length} encontrados)</div>
+              <div class="meta-line">Qualquer grupo muscular (${filtered.length} encontrados)</div>
             </div>
             <button type="button" class="btn btn-secondary btn-sm" data-action="hybrid-close-picker">Voltar</button>
           </div>
 
           <div style="display:flex;flex-direction:column;gap:10px">
-            <input type="search" id="hybrid-picker-search" class="input" placeholder="Buscar por nome (ex: Mesa Flexora, Stiff, Supino...)" value="${escapeHtml(ctx.query)}" />
+            <input type="search" id="hybrid-picker-search" class="input" placeholder="Buscar por nome (ex: Mesa Flexora, Supino, Remada...)" value="${escapeHtml(ctx.query)}" />
             <select id="hybrid-picker-cat" class="select">${catOptions}</select>
           </div>
 
@@ -2037,6 +2178,25 @@ const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_mFewNMnDrKOgxvTlInAbmg_jMEnBGh
       if (!chosen) return;
 
       const ctx = this.pickerContext;
+
+      if (ctx.mode === 'active' && state.activeWorkout && state.activeWorkout.exercicios[ctx.replaceIndex]) {
+        const curr = state.activeWorkout.exercicios[ctx.replaceIndex];
+        state.activeWorkout.exercicios[ctx.replaceIndex] = {
+          ...curr,
+          exerciseId: chosen.id,
+          nome: chosen.nome,
+          categoria: chosen.categoria,
+          modalidade: chosen.modalidade || 'musculacao',
+          equipamento: chosen.equipamento || '',
+          gif: chosen.gif || '',
+        };
+        saveState();
+        this.closeAll();
+        renderCurrentTab();
+        showToast(`Exercício alterado para: ${chosen.nome}`);
+        return;
+      }
+
       if (ctx.mode === 'bot' && ui.bot && ui.bot.draft) {
         const mapped = this.mapCatalogExToBlockItem(chosen, ui.bot.draft.objetivo);
         if (ctx.replaceIndex >= 0) {
@@ -2056,6 +2216,8 @@ const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_mFewNMnDrKOgxvTlInAbmg_jMEnBGh
       if (ctx.mode === 'editor' && this.editorState) {
         const mapped = this.mapCatalogExToBlockItem(chosen, this.editorState.objetivo);
         if (ctx.replaceIndex >= 0) {
+          const prevBiset = this.editorState.exercicios[ctx.replaceIndex]?.bisetGroup || null;
+          mapped.bisetGroup = prevBiset;
           this.editorState.exercicios[ctx.replaceIndex] = mapped;
         } else {
           this.editorState.exercicios.push(mapped);
@@ -2402,66 +2564,143 @@ const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_mFewNMnDrKOgxvTlInAbmg_jMEnBGh
 
     const elapsedMin = Math.max(1, Math.round((Date.now() - aw.startedAt) / 60000));
 
+    const bisetOrder = [];
+    aw.exercicios.forEach((ex) => {
+      if (ex.bisetGroup && !bisetOrder.includes(ex.bisetGroup)) {
+        bisetOrder.push(ex.bisetGroup);
+      }
+    });
+
     const exerciseCards = aw.exercicios
       .map((ex, exIdx) => {
         const record = state.exerciseRecords[ex.exerciseId] || null;
         const lastLabel = record ? `Última: ${record.lastWeight} kg · PR: ${record.maxWeight} kg` : 'Sem histórico de carga';
 
-        const rows = ex.sets
+        const prev = aw.exercicios[exIdx - 1];
+        const next = aw.exercicios[exIdx + 1];
+        const isSameAsPrev = ex.bisetGroup && prev && prev.bisetGroup === ex.bisetGroup;
+        const isSameAsNext = ex.bisetGroup && next && next.bisetGroup === ex.bisetGroup;
+        const inBiset = Boolean(isSameAsPrev || isSameAsNext);
+        const bsNum = inBiset ? bisetOrder.indexOf(ex.bisetGroup) + 1 : 0;
+        const bsSuffix = isSameAsPrev ? 'B' : 'A';
+
+        const bisetBanner = inBiset
+          ? `<div style="display:inline-flex;align-items:center;gap:6px;background:rgba(16,185,129,0.16);color:#34d399;border:1px solid rgba(16,185,129,0.35);font-size:0.74rem;font-weight:800;padding:3px 10px;border-radius:999px;width:fit-content">BI-SET ${bsNum}${bsSuffix} · Combinado com ${escapeHtml((isSameAsPrev ? prev.nome : next.nome))}</div>`
+          : '';
+
+        const setCards = ex.sets
           .map(
             (set, setIdx) => `
-            <tr class="set-row${set.done ? ' is-done' : ''}">
-              <td class="font-mono-num" style="font-weight:700;color:var(--text-muted)">${setIdx + 1}</td>
-              <td class="font-mono-num" style="font-size:0.8rem;color:var(--text-muted)">${record ? `${record.lastWeight} kg` : '—'}</td>
-              <td>
-                <label class="sr-only" for="w-${exIdx}-${setIdx}">Carga em kg série ${setIdx + 1}</label>
-                <input
-                  type="number"
-                  step="0.5"
-                  min="0"
-                  id="w-${exIdx}-${setIdx}"
-                  class="set-num-input"
-                  value="${set.weight !== '' && set.weight !== null ? set.weight : ''}"
-                  placeholder="kg"
-                  data-action="active-set-input"
-                  data-ex-index="${exIdx}"
-                  data-set-index="${setIdx}"
-                  data-field="weight"
-                />
-              </td>
-              <td>
-                <label class="sr-only" for="r-${exIdx}-${setIdx}">Repetições série ${setIdx + 1}</label>
-                <input
-                  type="text"
-                  id="r-${exIdx}-${setIdx}"
-                  class="set-num-input"
-                  value="${escapeHtml(set.reps)}"
-                  placeholder="reps"
-                  data-action="active-set-input"
-                  data-ex-index="${exIdx}"
-                  data-set-index="${setIdx}"
-                  data-field="reps"
-                />
-              </td>
-              <td style="text-align:right">
-                <button
-                  type="button"
-                  class="set-check-btn${set.done ? ' is-done' : ''}"
-                  data-action="toggle-active-set"
-                  data-ex-index="${exIdx}"
-                  data-set-index="${setIdx}"
-                  aria-pressed="${set.done}"
-                  aria-label="Concluir série ${setIdx + 1} de ${escapeHtml(ex.nome)}"
-                >
-                  ${iconSvg('check', 18)}
-                </button>
-              </td>
-            </tr>
+            <div style="display:flex;flex-direction:column;gap:10px;padding:12px;border-radius:10px;border:1px solid ${
+              set.done ? 'rgba(16,185,129,0.45)' : 'var(--border-hairline)'
+            };background:${set.done ? 'rgba(16,185,129,0.08)' : 'var(--bg-surface)'}">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+                <span class="font-mono-num" style="font-weight:800;font-size:0.88rem;color:${
+                  set.done ? '#34d399' : 'var(--text-primary)'
+                }">Série ${setIdx + 1}</span>
+                <span class="font-mono-num" style="font-size:0.78rem;color:var(--text-muted)">Anterior: ${
+                  record ? ` kg` : '—'
+                }</span>
+              </div>
+
+              <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">
+                <div class="field" style="margin:0">
+                  <label class="field-label" for="w-${exIdx}-${setIdx}" style="font-size:0.74rem">Carga (kg)</label>
+                  <input
+                    type="number"
+                    step="0.5"
+                    min="0"
+                    id="w-${exIdx}-${setIdx}"
+                    class="input font-mono-num"
+                    style="text-align:center;font-weight:700"
+                    value="${set.weight !== '' && set.weight !== null ? set.weight : ''}"
+                    placeholder="kg"
+                    data-action="active-set-input"
+                    data-ex-index="${exIdx}"
+                    data-set-index="${setIdx}"
+                    data-field="weight"
+                  />
+                </div>
+
+                <div class="field" style="margin:0">
+                  <label class="field-label" for="r-${exIdx}-${setIdx}" style="font-size:0.74rem">Repetições</label>
+                  <input
+                    type="text"
+                    id="r-${exIdx}-${setIdx}"
+                    class="input font-mono-num"
+                    style="text-align:center;font-weight:700"
+                    value="${escapeHtml(set.reps)}"
+                    placeholder="reps"
+                    data-action="active-set-input"
+                    data-ex-index="${exIdx}"
+                    data-set-index="${setIdx}"
+                    data-field="reps"
+                  />
+                </div>
+              </div>
+
+              <button
+                type="button"
+                class="btn ${set.done ? 'btn-primary' : 'btn-secondary'} btn-sm btn-block"
+                style="justify-content:center;padding:10px;font-weight:700"
+                data-action="toggle-active-set"
+                data-ex-index="${exIdx}"
+                data-set-index="${setIdx}"
+                aria-pressed="${set.done}"
+                aria-label="Concluir série ${setIdx + 1} de ${escapeHtml(ex.nome)}"
+              >
+                ${iconSvg('check', 16)} ${set.done ? 'Série Concluída' : 'Concluir Série'}
+              </button>
+            </div>
           `
           )
           .join('');
 
         return `
+          <article class="card" style="${inBiset ? 'border:1px solid rgba(16,185,129,0.45);' : ''}${
+          isSameAsPrev ? 'margin-top:-6px;' : ''
+        }">
+            <div style="display:flex;flex-direction:column;gap:12px">
+              ${bisetBanner}
+              <div style="display:flex;align-items:flex-start;gap:12px;width:100%">
+                <div style="flex-shrink:0">${renderGifFrame(ex, true)}</div>
+                <div style="flex:1;min-width:0">
+                  <h3 style="font-size:1.02rem;line-height:1.25;word-break:normal;overflow-wrap:break-word">${escapeHtml(ex.nome)}</h3>
+                  <div class="meta-line" style="margin-top:4px">
+                    <span>${escapeHtml(ex.categoria)}</span>
+                    <span class="meta-sep">·</span>
+                    <span>${ex.modalidade === 'calistenia' ? 'Calistenia' : ex.modalidade === 'aerobico' ? 'Aeróbico' : 'Musculação'}</span>
+                    <span class="meta-sep">·</span>
+                    <span class="font-mono-num">Descanso ${ex.descanso}s</span>
+                  </div>
+                  <div class="meta-line" style="margin-top:3px">
+                    <span class="meta-amber">${escapeHtml(lastLabel)}</span>
+                  </div>
+                </div>
+              </div>
+
+              <button type="button" class="btn btn-outline btn-sm btn-block" data-action="open-swap-modal" data-ex-index="${exIdx}">
+                ${iconSvg('shuffle', 15)} Trocar Exercício (Qualquer Grupo)
+              </button>
+
+              <div style="display:flex;flex-direction:column;gap:10px">
+                ${setCards}
+              </div>
+
+              <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">
+                <button type="button" class="btn btn-secondary btn-sm" style="justify-content:center" data-action="add-active-set" data-ex-index="${exIdx}">
+                  ${iconSvg('plus', 14)} + Série
+                </button>
+                <button type="button" class="btn btn-outline btn-sm" style="justify-content:center" data-action="start-rest-preset" data-seconds="${ex.descanso || 90}">
+                  ${iconSvg('timer', 14)} Descanso ${ex.descanso || 90}s
+                </button>
+              </div>
+            </div>
+          </article>
+        `;
+      })
+      .join('');
+    return `
           <article class="card">
             <div style="display:grid;grid-template-columns:1fr;gap:14px">
               <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap">
@@ -3915,6 +4154,7 @@ const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_mFewNMnDrKOgxvTlInAbmg_jMEnBGh
         if (!ex || !blk) return;
         blk.exercicios.push({
           exerciseId: ex.id,
+        bisetGroup: ex.bisetGroup || null,
           nome: ex.nome,
           categoria: ex.categoria,
           modalidade: ex.modalidade,
@@ -4145,6 +4385,34 @@ const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_mFewNMnDrKOgxvTlInAbmg_jMEnBGh
           list[target] = tmp;
           hybridEditor.render();
         }
+        break;
+      }
+
+      case 'ed-biset': {
+        const idx = Number(actionEl.getAttribute('data-idx'));
+        hybridEditor.toggleBisetWithNext(idx);
+        break;
+      }
+
+      case 'water-custom': {
+        const inp = document.getElementById('custom-water-ml');
+        const val = inp ? Number(inp.value) : NaN;
+        if (!Number.isFinite(val) || val < 0) {
+          showToast('Digite um valor válido em ml.');
+          break;
+        }
+        const mode = actionEl.getAttribute('data-mode');
+        const log = getTodayLog();
+        const goal = Number(state.profile.metaAguaMl) || 2500;
+        log.waterMl = mode === 'set' ? Math.round(val) : Math.max(0, (log.waterMl || 0) + Math.round(val));
+        if (log.waterMl >= goal && !log.waterGoalAwarded) {
+          log.waterGoalAwarded = true;
+          awardXP(25, 'Meta diária de hidratação batida!', 'vitalidade');
+        } else {
+          saveState();
+        }
+        renderCurrentTab();
+        showToast(mode === 'set' ? `Hidratação ajustada para ${log.waterMl} ml.` : `+${Math.round(val)} ml registrados!`);
         break;
       }
 
@@ -4383,7 +4651,7 @@ const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_mFewNMnDrKOgxvTlInAbmg_jMEnBGh
 
       case 'open-swap-modal': {
         const exIdx = Number(actionEl.getAttribute('data-ex-index'));
-        openSwapVariationModal(exIdx, 'todos');
+        hybridEditor.openPicker('active', exIdx, 'Todos');
         break;
       }
 
@@ -4972,6 +5240,7 @@ document.addEventListener('visibilitychange', () => {
   });
 
 })();
+
 
 
 
