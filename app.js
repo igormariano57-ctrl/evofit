@@ -1755,6 +1755,352 @@ const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_mFewNMnDrKOgxvTlInAbmg_jMEnBGh
     return subNav + renderFichasSection();
   }
 
+  // ============================================================================
+  // SISTEMA HÍBRIDO DE FICHAS (CRIAÇÃO MANUAL + EDIÇÃO DE FICHAS DO BOT)
+  // ============================================================================
+  const hybridEditor = {
+    editorState: null,
+    pickerContext: null,
+
+    mapCatalogExToBlockItem(ex, objetivo) {
+      const cfg = (typeof OBJETIVOS_CONFIG !== 'undefined' && OBJETIVOS_CONFIG[objetivo]) || {
+        series: 3,
+        reps: '10-12',
+        descanso: 90,
+      };
+      return {
+        id: ex.id,
+        nome: ex.nome,
+        categoria: ex.categoria,
+        modalidade: ex.modalidade || 'musculacao',
+        equipamento: ex.equipamento || '',
+        gif: ex.gif || '',
+        series: ex.modalidade === 'aerobico' ? 1 : Number(cfg.series) || 3,
+        reps: ex.modalidade === 'aerobico' ? '15-20 min' : String(cfg.reps || '10-12'),
+        descanso: ex.modalidade === 'aerobico' ? 30 : Number(cfg.descanso) || 90,
+      };
+    },
+
+    ensureOverlay() {
+      let el = document.getElementById('hybrid-editor-overlay');
+      if (!el) {
+        el = document.createElement('div');
+        el.id = 'hybrid-editor-overlay';
+        el.style.cssText =
+          'position:fixed;inset:0;z-index:9990;background:rgba(2,6,23,0.84);backdrop-filter:blur(6px);display:none;overflow-y:auto;padding:16px;box-sizing:border-box;';
+        document.body.appendChild(el);
+      }
+      return el;
+    },
+
+    closeAll() {
+      this.editorState = null;
+      this.pickerContext = null;
+      const el = document.getElementById('hybrid-editor-overlay');
+      if (el) {
+        el.style.display = 'none';
+        el.innerHTML = '';
+      }
+    },
+
+    openEditor(id) {
+      if (id === 'new') {
+        this.editorState = {
+          id: null,
+          nome: '',
+          objetivo: (state.profile && state.profile.objetivo) || 'hipertrofia',
+          exercicios: [],
+        };
+      } else {
+        const found = (state.workoutBlocks || []).find((b) => b.id === id);
+        if (!found) return;
+        this.editorState = {
+          id: found.id,
+          nome: found.nome || '',
+          objetivo: found.objetivo || 'hipertrofia',
+          exercicios: (found.exercicios || []).map((ex) => ({ ...ex })),
+        };
+      }
+      this.pickerContext = null;
+      this.render();
+    },
+
+    openPicker(mode, replaceIndex, defaultCat) {
+      this.pickerContext = {
+        mode,
+        replaceIndex,
+        query: '',
+        categoria: defaultCat || 'Todos',
+      };
+      this.render();
+    },
+
+    render() {
+      if (this.pickerContext) {
+        this.renderPicker();
+        return;
+      }
+      if (!this.editorState) return;
+
+      const overlay = this.ensureOverlay();
+      overlay.style.display = 'block';
+      const st = this.editorState;
+
+      const itemsHtml = st.exercicios
+        .map(
+          (ex, idx) => `
+          <div class="card card-tight" style="display:flex;flex-direction:column;gap:10px;border:1px solid var(--border-hairline)">
+            <div style="display:flex;align-items:flex-start;gap:10px;width:100%">
+              <div style="flex-shrink:0">${renderGifFrame(ex, true)}</div>
+              <div style="flex:1;min-width:0">
+                <div style="font-weight:700;font-size:0.94rem;line-height:1.25;word-break:normal;overflow-wrap:break-word">${escapeHtml(ex.nome)}</div>
+                <div class="meta-line" style="margin-top:3px">${escapeHtml(ex.categoria)}</div>
+              </div>
+            </div>
+
+            <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">
+              <div class="field" style="margin:0">
+                <label class="field-label" style="font-size:0.72rem">Séries</label>
+                <input type="number" class="input font-mono-num" min="1" max="15" value="${Number(ex.series) || 3}" data-ed-field="series" data-ed-idx="${idx}" />
+              </div>
+              <div class="field" style="margin:0">
+                <label class="field-label" style="font-size:0.72rem">Reps / Tempo</label>
+                <input type="text" class="input font-mono-num" maxlength="20" value="${escapeHtml(String(ex.reps || '10-12'))}" data-ed-field="reps" data-ed-idx="${idx}" />
+              </div>
+              <div class="field" style="margin:0">
+                <label class="field-label" style="font-size:0.72rem">Descanso (s)</label>
+                <input type="number" class="input font-mono-num" min="0" max="600" step="15" value="${Number(ex.descanso) || 90}" data-ed-field="descanso" data-ed-idx="${idx}" />
+              </div>
+            </div>
+
+            <div style="display:flex;gap:6px;justify-content:flex-end;border-top:1px solid var(--border-hairline);padding-top:8px">
+              <button type="button" class="btn btn-secondary btn-sm" data-action="ed-move" data-dir="-1" data-idx="${idx}" ${idx === 0 ? 'disabled' : ''}>↑</button>
+              <button type="button" class="btn btn-secondary btn-sm" data-action="ed-move" data-dir="1" data-idx="${idx}" ${idx === st.exercicios.length - 1 ? 'disabled' : ''}>↓</button>
+              <button type="button" class="btn btn-secondary btn-sm" style="flex:1" data-action="ed-replace" data-idx="${idx}">Trocar Exercício</button>
+              <button type="button" class="icon-action-btn" data-action="ed-remove" data-idx="${idx}" aria-label="Remover">${iconSvg('trash', 14)}</button>
+            </div>
+          </div>
+        `
+        )
+        .join('');
+
+      overlay.innerHTML = `
+        <div class="card" style="max-width:640px;margin:0 auto;display:flex;flex-direction:column;gap:14px">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
+            <h2 class="section-title">${st.id ? 'Editar Ficha de Treino' : 'Nova Ficha Manual'}</h2>
+            <button type="button" class="btn btn-secondary btn-sm" data-action="ed-cancel">Cancelar</button>
+          </div>
+
+          <div style="display:grid;grid-template-columns:1fr;gap:10px">
+            <div class="field" style="margin:0">
+              <label for="ed-block-name" class="field-label">Nome da Ficha</label>
+              <input type="text" id="ed-block-name" class="input" placeholder="Ex: Treino B — Glúteos e Posterior" value="${escapeHtml(st.nome)}" maxlength="60" />
+            </div>
+            <div class="field" style="margin:0">
+              <label for="ed-block-obj" class="field-label">Objetivo</label>
+              <select id="ed-block-obj" class="select">
+                <option value="hipertrofia"${st.objetivo === 'hipertrofia' ? ' selected' : ''}>Hipertrofia</option>
+                <option value="definicao"${st.objetivo === 'definicao' ? ' selected' : ''}>Definição / Emagrecimento</option>
+                <option value="forca"${st.objetivo === 'forca' ? ' selected' : ''}>Força Pura</option>
+              </select>
+            </div>
+          </div>
+
+          <div style="display:flex;flex-direction:column;gap:10px">
+            <div style="display:flex;align-items:center;justify-content:space-between">
+              <span class="field-label" style="margin:0">Exercícios da Ficha (${st.exercicios.length})</span>
+              <button type="button" class="btn btn-primary btn-sm" data-action="ed-add">+ Adicionar Exercício</button>
+            </div>
+            ${itemsHtml || '<div class="card card-tight"><p style="color:var(--text-muted);font-size:0.88rem;margin:0">Nenhum exercício adicionado ainda. Toque em "+ Adicionar Exercício" para montar seu treino.</p></div>'}
+          </div>
+
+          <div style="display:flex;gap:10px;margin-top:4px">
+            <button type="button" class="btn btn-secondary" style="flex:1" data-action="ed-cancel">Cancelar</button>
+            <button type="button" class="btn btn-primary" style="flex:1" data-action="ed-save">${iconSvg('check', 16)} Salvar Ficha</button>
+          </div>
+        </div>
+      `;
+
+      const nameInp = document.getElementById('ed-block-name');
+      if (nameInp) nameInp.addEventListener('input', (e) => { st.nome = e.target.value; });
+
+      const objSel = document.getElementById('ed-block-obj');
+      if (objSel) objSel.addEventListener('change', (e) => { st.objetivo = e.target.value; });
+
+      overlay.querySelectorAll('[data-ed-field]').forEach((inp) => {
+        inp.addEventListener('change', (e) => {
+          const idx = Number(e.target.getAttribute('data-ed-idx'));
+          const field = e.target.getAttribute('data-ed-field');
+          if (!st.exercicios[idx]) return;
+          if (field === 'series' || field === 'descanso') {
+            st.exercicios[idx][field] = Number(e.target.value) || 0;
+          } else {
+            st.exercicios[idx][field] = e.target.value;
+          }
+        });
+      });
+    },
+
+    renderPicker() {
+      const overlay = this.ensureOverlay();
+      overlay.style.display = 'block';
+      const ctx = this.pickerContext;
+
+      const catalog = getFullCatalog();
+      const q = normalizeText(ctx.query);
+      const filtered = catalog.filter((ex) => {
+        if (ctx.categoria !== 'Todos' && ex.categoria !== ctx.categoria) return false;
+        if (q) {
+          const hay = normalizeText(`${ex.nome} ${ex.categoria} ${ex.equipamento}`);
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      const cats = ['Todos', ...CATEGORIAS_MUSCULARES];
+      const catOptions = cats
+        .map(
+          (c) =>
+            `<option value="${escapeHtml(c)}"${ctx.categoria === c ? ' selected' : ''}>${
+              c === 'Todos' ? 'Todas as categorias musculares' : escapeHtml(c)
+            }</option>`
+        )
+        .join('');
+
+      const listHtml = filtered
+        .slice(0, 60)
+        .map(
+          (ex) => `
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px;border:1px solid var(--border-hairline);border-radius:10px;background:var(--bg-surface)">
+            <div style="display:flex;align-items:center;gap:10px;min-width:0;flex:1">
+              <div style="flex-shrink:0">${renderGifFrame(ex, true)}</div>
+              <div style="min-width:0;flex:1">
+                <div style="font-weight:700;font-size:0.9rem;line-height:1.25;word-break:normal;overflow-wrap:break-word">${escapeHtml(ex.nome)}</div>
+                <div class="meta-line" style="margin-top:3px">${escapeHtml(ex.categoria)} · ${escapeHtml(ex.equipamento || '')}</div>
+              </div>
+            </div>
+            <button type="button" class="btn btn-primary btn-sm" style="flex-shrink:0" data-action="hybrid-select-ex" data-ex-id="${escapeHtml(ex.id)}">
+              ${ctx.replaceIndex >= 0 ? 'Trocar' : 'Adicionar'}
+            </button>
+          </div>
+        `
+        )
+        .join('');
+
+      overlay.innerHTML = `
+        <div class="card" style="max-width:640px;margin:0 auto;display:flex;flex-direction:column;gap:14px">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
+            <div>
+              <h2 class="section-title">${ctx.replaceIndex >= 0 ? 'Trocar Exercício' : 'Adicionar Exercício'}</h2>
+              <div class="meta-line">Escolha qualquer exercício da biblioteca (${filtered.length} encontrados)</div>
+            </div>
+            <button type="button" class="btn btn-secondary btn-sm" data-action="hybrid-close-picker">Voltar</button>
+          </div>
+
+          <div style="display:flex;flex-direction:column;gap:10px">
+            <input type="search" id="hybrid-picker-search" class="input" placeholder="Buscar por nome (ex: Mesa Flexora, Stiff, Supino...)" value="${escapeHtml(ctx.query)}" />
+            <select id="hybrid-picker-cat" class="select">${catOptions}</select>
+          </div>
+
+          <div style="display:flex;flex-direction:column;gap:8px;max-height:58vh;overflow-y:auto;padding-right:2px">
+            ${listHtml || '<p style="color:var(--text-muted);font-size:0.9rem">Nenhum exercício encontrado com esses filtros.</p>'}
+          </div>
+        </div>
+      `;
+
+      const searchInput = document.getElementById('hybrid-picker-search');
+      if (searchInput) {
+        searchInput.addEventListener('input', (e) => {
+          ctx.query = e.target.value;
+          const cursorPos = e.target.selectionStart;
+          this.renderPicker();
+          const reInput = document.getElementById('hybrid-picker-search');
+          if (reInput) {
+            reInput.focus();
+            reInput.setSelectionRange(cursorPos, cursorPos);
+          }
+        });
+      }
+
+      const catSelect = document.getElementById('hybrid-picker-cat');
+      if (catSelect) {
+        catSelect.addEventListener('change', (e) => {
+          ctx.categoria = e.target.value;
+          this.renderPicker();
+        });
+      }
+    },
+
+    selectExercise(exId) {
+      if (!this.pickerContext) return;
+      const chosen = getFullCatalog().find((item) => item.id === exId);
+      if (!chosen) return;
+
+      const ctx = this.pickerContext;
+      if (ctx.mode === 'bot' && ui.bot && ui.bot.draft) {
+        const mapped = this.mapCatalogExToBlockItem(chosen, ui.bot.draft.objetivo);
+        if (ctx.replaceIndex >= 0) {
+          ui.bot.draft.exercicios[ctx.replaceIndex] = mapped;
+        } else {
+          ui.bot.draft.exercicios.push(mapped);
+        }
+        if (!ui.bot.draft.grupos.includes(chosen.categoria)) {
+          ui.bot.draft.grupos.push(chosen.categoria);
+        }
+        this.closeAll();
+        renderCurrentTab();
+        showToast(`"${chosen.nome}" incluído na sugestão!`);
+        return;
+      }
+
+      if (ctx.mode === 'editor' && this.editorState) {
+        const mapped = this.mapCatalogExToBlockItem(chosen, this.editorState.objetivo);
+        if (ctx.replaceIndex >= 0) {
+          this.editorState.exercicios[ctx.replaceIndex] = mapped;
+        } else {
+          this.editorState.exercicios.push(mapped);
+        }
+        this.pickerContext = null;
+        this.render();
+      }
+    },
+
+    saveEditor() {
+      const st = this.editorState;
+      if (!st) return;
+      if (st.exercicios.length === 0) {
+        showToast('Adicione pelo menos 1 exercício antes de salvar.');
+        return;
+      }
+      const nomeFinal = (st.nome || 'Treino Personalizado').trim();
+      const gruposUnicos = [...new Set(st.exercicios.map((x) => x.categoria).filter(Boolean))];
+      if (st.id) {
+        const idx = (state.workoutBlocks || []).findIndex((b) => b.id === st.id);
+        if (idx >= 0) {
+          state.workoutBlocks[idx] = {
+            ...state.workoutBlocks[idx],
+            nome: nomeFinal,
+            objetivo: st.objetivo,
+            grupos: gruposUnicos,
+            exercicios: st.exercicios.map((x) => ({ ...x })),
+          };
+        }
+      } else {
+        state.workoutBlocks.unshift({
+          id: `blk-${Date.now()}`,
+          nome: nomeFinal,
+          objetivo: st.objetivo,
+          grupos: gruposUnicos,
+          exercicios: st.exercicios.map((x) => ({ ...x })),
+        });
+      }
+      saveState();
+      this.closeAll();
+      ui.treinosSubTab = 'fichas';
+      renderCurrentTab();
+      showToast(`Ficha "${nomeFinal}" salva com sucesso!`);
+    },
+  };
   function renderFichasSection() {
     const blocks = state.workoutBlocks || [];
     const cards = blocks
@@ -3735,424 +4081,80 @@ const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_mFewNMnDrKOgxvTlInAbmg_jMEnBGh
     const action = actionEl.getAttribute('data-action');
 
 
-// ============================================================================
-// SISTEMA HÍBRIDO DE FICHAS (CRIAÇÃO MANUAL + EDIÇÃO DE FICHAS DO BOT)
-// ============================================================================
-(function initHybridWorkoutEditor() {
-  let editorState = null; // { id: string|null, nome: string, objetivo: string, exercicios: [] }
-  let pickerContext = null; // { mode: 'editor'|'bot', replaceIndex: number, query: string, categoria: string }
-
-  function mapCatalogExToBlockItem(ex, objetivo) {
-    const cfg = (typeof OBJETIVOS_CONFIG !== 'undefined' && OBJETIVOS_CONFIG[objetivo]) || {
-      series: 3,
-      reps: '10-12',
-      descanso: 90,
-    };
-    return {
-      id: ex.id,
-      nome: ex.nome,
-      categoria: ex.categoria,
-      modalidade: ex.modalidade || 'musculacao',
-      equipamento: ex.equipamento || '',
-      gif: ex.gif || '',
-      series: ex.modalidade === 'aerobico' ? 1 : Number(cfg.series) || 3,
-      reps: ex.modalidade === 'aerobico' ? '15-20 min' : String(cfg.reps || '10-12'),
-      descanso: ex.modalidade === 'aerobico' ? 30 : Number(cfg.descanso) || 90,
-    };
-  }
-
-  function ensureModalContainer() {
-    let el = document.getElementById('hybrid-editor-overlay');
-    if (!el) {
-      el = document.createElement('div');
-      el.id = 'hybrid-editor-overlay';
-      el.style.cssText =
-        'position:fixed;inset:0;z-index:9990;background:rgba(2,6,23,0.82);backdrop-filter:blur(6px);display:none;overflow-y:auto;padding:16px;box-sizing:border-box;';
-      document.body.appendChild(el);
-    }
-    return el;
-  }
-
-  function closeAllHybridModals() {
-    editorState = null;
-    pickerContext = null;
-    const el = document.getElementById('hybrid-editor-overlay');
-    if (el) {
-      el.style.display = 'none';
-      el.innerHTML = '';
-    }
-  }
-
-  function renderPickerModal() {
-    const overlay = ensureModalContainer();
-    overlay.style.display = 'block';
-
-    const catalog = typeof getFullCatalog === 'function' ? getFullCatalog() : [];
-    const q = typeof normalizeText === 'function' ? normalizeText(pickerContext.query) : pickerContext.query.toLowerCase();
-    const filtered = catalog.filter((ex) => {
-      if (pickerContext.categoria !== 'Todos' && ex.categoria !== pickerContext.categoria) return false;
-      if (q) {
-        const hay = typeof normalizeText === 'function'
-          ? normalizeText(`${ex.nome} ${ex.categoria} ${ex.equipamento}`)
-          : `${ex.nome} ${ex.categoria} ${ex.equipamento}`.toLowerCase();
-        if (!hay.includes(q)) return false;
-      }
-      return true;
-    });
-
-    const cats = ['Todos', ...(typeof CATEGORIAS_MUSCULARES !== 'undefined' ? CATEGORIAS_MUSCULARES : [])];
-    const catOptions = cats
-      .map(
-        (c) =>
-          `<option value="${escapeHtml(c)}"${pickerContext.categoria === c ? ' selected' : ''}>${
-            c === 'Todos' ? 'Todas as categorias musculares' : escapeHtml(c)
-          }</option>`
-      )
-      .join('');
-
-    const listHtml = filtered
-      .slice(0, 60)
-      .map(
-        (ex) => `
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px;border:1px solid var(--border-hairline);border-radius:10px;background:var(--bg-surface)">
-          <div style="display:flex;align-items:center;gap:10px;min-width:0;flex:1">
-            <div style="flex-shrink:0">${typeof renderGifFrame === 'function' ? renderGifFrame(ex, true) : ''}</div>
-            <div style="min-width:0;flex:1">
-              <div style="font-weight:700;font-size:0.9rem;line-height:1.25;word-break:normal;overflow-wrap:break-word">${escapeHtml(ex.nome)}</div>
-              <div class="meta-line" style="margin-top:3px">${escapeHtml(ex.categoria)} · ${escapeHtml(ex.equipamento || '')}</div>
-            </div>
-          </div>
-          <button type="button" class="btn btn-primary btn-sm" style="flex-shrink:0" data-hybrid-select-ex="${escapeHtml(ex.id)}">
-            ${pickerContext.replaceIndex >= 0 ? 'Trocar' : 'Adicionar'}
-          </button>
-        </div>
-      `
-      )
-      .join('');
-
-    overlay.innerHTML = `
-      <div class="card" style="max-width:640px;margin:0 auto;display:flex;flex-direction:column;gap:14px">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
-          <div>
-            <h2 class="section-title">${pickerContext.replaceIndex >= 0 ? 'Trocar Exercício' : 'Adicionar Exercício'}</h2>
-            <div class="meta-line">Escolha qualquer exercício da biblioteca (${filtered.length} encontrados)</div>
-          </div>
-          <button type="button" class="btn btn-secondary btn-sm" data-hybrid-close-picker="1">Voltar</button>
-        </div>
-
-        <div style="display:flex;flex-direction:column;gap:10px">
-          <input type="search" id="hybrid-picker-search" class="input" placeholder="Buscar por nome (ex: Mesa Flexora, Stiff, Supino...)" value="${escapeHtml(pickerContext.query)}" />
-          <select id="hybrid-picker-cat" class="select">${catOptions}</select>
-        </div>
-
-        <div style="display:flex;flex-direction:column;gap:8px;max-height:58vh;overflow-y:auto;padding-right:2px">
-          ${listHtml || '<p style="color:var(--text-muted);font-size:0.9rem">Nenhum exercício encontrado com esses filtros.</p>'}
-        </div>
-      </div>
-    `;
-
-    const searchInput = document.getElementById('hybrid-picker-search');
-    if (searchInput) {
-      searchInput.addEventListener('input', (e) => {
-        pickerContext.query = e.target.value;
-        const cursorPos = e.target.selectionStart;
-        renderPickerModal();
-        const reInput = document.getElementById('hybrid-picker-search');
-        if (reInput) {
-          reInput.focus();
-          reInput.setSelectionRange(cursorPos, cursorPos);
-        }
-      });
-    }
-
-    const catSelect = document.getElementById('hybrid-picker-cat');
-    if (catSelect) {
-      catSelect.addEventListener('change', (e) => {
-        pickerContext.categoria = e.target.value;
-        renderPickerModal();
-      });
-    }
-  }
-
-  function renderEditorModal() {
-    if (pickerContext) {
-      renderPickerModal();
-      return;
-    }
-    const overlay = ensureModalContainer();
-    overlay.style.display = 'block';
-
-    const itemsHtml = editorState.exercicios
-      .map(
-        (ex, idx) => `
-        <div class="card card-tight" style="display:flex;flex-direction:column;gap:10px;border:1px solid var(--border-hairline)">
-          <div style="display:flex;align-items:flex-start;gap:10px;width:100%">
-            <div style="flex-shrink:0">${typeof renderGifFrame === 'function' ? renderGifFrame(ex, true) : ''}</div>
-            <div style="flex:1;min-width:0">
-              <div style="font-weight:700;font-size:0.94rem;line-height:1.25;word-break:normal;overflow-wrap:break-word">${escapeHtml(ex.nome)}</div>
-              <div class="meta-line" style="margin-top:3px">${escapeHtml(ex.categoria)}</div>
-            </div>
-          </div>
-
-          <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">
-            <div class="field" style="margin:0">
-              <label class="field-label" style="font-size:0.72rem">Séries</label>
-              <input type="number" class="input font-mono-num" min="1" max="15" value="${Number(ex.series) || 3}" data-ed-field="series" data-ed-idx="${idx}" />
-            </div>
-            <div class="field" style="margin:0">
-              <label class="field-label" style="font-size:0.72rem">Reps / Tempo</label>
-              <input type="text" class="input font-mono-num" maxlength="20" value="${escapeHtml(String(ex.reps || '10-12'))}" data-ed-field="reps" data-ed-idx="${idx}" />
-            </div>
-            <div class="field" style="margin:0">
-              <label class="field-label" style="font-size:0.72rem">Descanso (s)</label>
-              <input type="number" class="input font-mono-num" min="0" max="600" step="15" value="${Number(ex.descanso) || 90}" data-ed-field="descanso" data-ed-idx="${idx}" />
-            </div>
-          </div>
-
-          <div style="display:flex;gap:6px;justify-content:flex-end;border-top:1px solid var(--border-hairline);padding-top:8px">
-            <button type="button" class="btn btn-secondary btn-sm" data-ed-move="-1" data-ed-idx="${idx}" ${idx === 0 ? 'disabled' : ''}>↑</button>
-            <button type="button" class="btn btn-secondary btn-sm" data-ed-move="1" data-ed-idx="${idx}" ${idx === editorState.exercicios.length - 1 ? 'disabled' : ''}>↓</button>
-            <button type="button" class="btn btn-secondary btn-sm" style="flex:1" data-ed-replace="${idx}">Trocar Exercício</button>
-            <button type="button" class="icon-action-btn" data-ed-remove="${idx}" aria-label="Remover">${iconSvg('trash', 14)}</button>
-          </div>
-        </div>
-      `
-      )
-      .join('');
-
-    overlay.innerHTML = `
-      <div class="card" style="max-width:640px;margin:0 auto;display:flex;flex-direction:column;gap:14px">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
-          <h2 class="section-title">${editorState.id ? 'Editar Ficha de Treino' : 'Nova Ficha Manual'}</h2>
-          <button type="button" class="btn btn-secondary btn-sm" data-ed-cancel="1">Cancelar</button>
-        </div>
-
-        <div style="display:grid;grid-template-columns:1fr;gap:10px">
-          <div class="field" style="margin:0">
-            <label for="ed-block-name" class="field-label">Nome da Ficha</label>
-            <input type="text" id="ed-block-name" class="input" placeholder="Ex: Treino B — Glúteos e Posterior" value="${escapeHtml(editorState.nome)}" maxlength="60" />
-          </div>
-          <div class="field" style="margin:0">
-            <label for="ed-block-obj" class="field-label">Objetivo</label>
-            <select id="ed-block-obj" class="select">
-              <option value="hipertrofia"${editorState.objetivo === 'hipertrofia' ? ' selected' : ''}>Hipertrofia</option>
-              <option value="definicao"${editorState.objetivo === 'definicao' ? ' selected' : ''}>Definição / Emagrecimento</option>
-              <option value="forca"${editorState.objetivo === 'forca' ? ' selected' : ''}>Força Pura</option>
-            </select>
-          </div>
-        </div>
-
-        <div style="display:flex;flex-direction:column;gap:10px">
-          <div style="display:flex;align-items:center;justify-content:space-between">
-            <span class="field-label" style="margin:0">Exercícios da Ficha (${editorState.exercicios.length})</span>
-            <button type="button" class="btn btn-primary btn-sm" data-ed-add="1">+ Adicionar Exercício</button>
-          </div>
-          ${itemsHtml || '<div class="card card-tight"><p style="color:var(--text-muted);font-size:0.88rem;margin:0">Nenhum exercício adicionado ainda. Toque em "+ Adicionar Exercício" para montar seu treino.</p></div>'}
-        </div>
-
-        <div style="display:flex;gap:10px;margin-top:4px">
-          <button type="button" class="btn btn-secondary" style="flex:1" data-ed-cancel="1">Cancelar</button>
-          <button type="button" class="btn btn-primary" style="flex:1" data-ed-save="1">${iconSvg('check', 16)} Salvar Ficha</button>
-        </div>
-      </div>
-    `;
-
-    const nameInp = document.getElementById('ed-block-name');
-    if (nameInp) nameInp.addEventListener('input', (e) => { editorState.nome = e.target.value; });
-
-    const objSel = document.getElementById('ed-block-obj');
-    if (objSel) objSel.addEventListener('change', (e) => { editorState.objetivo = e.target.value; });
-
-    overlay.querySelectorAll('[data-ed-field]').forEach((inp) => {
-      inp.addEventListener('change', (e) => {
-        const idx = Number(e.target.getAttribute('data-ed-idx'));
-        const field = e.target.getAttribute('data-ed-field');
-        if (!editorState.exercicios[idx]) return;
-        if (field === 'series' || field === 'descanso') {
-          editorState.exercicios[idx][field] = Number(e.target.value) || 0;
-        } else {
-          editorState.exercicios[idx][field] = e.target.value;
-        }
-      });
-    });
-  }
-
-  document.addEventListener('click', (e) => {
-    const openEditorBtn = e.target.closest('[data-action="open-block-editor"]');
-    if (openEditorBtn) {
-      const id = openEditorBtn.getAttribute('data-id');
-      if (id === 'new') {
-        editorState = {
-          id: null,
-          nome: '',
-          objetivo: (state.profile && state.profile.objetivo) || 'hipertrofia',
-          exercicios: [],
-        };
-      } else {
-        const found = (state.workoutBlocks || []).find((b) => b.id === id);
-        if (!found) return;
-        editorState = {
-          id: found.id,
-          nome: found.nome || '',
-          objetivo: found.objetivo || 'hipertrofia',
-          exercicios: (found.exercicios || []).map((ex) => ({ ...ex })),
-        };
-      }
-      pickerContext = null;
-      renderEditorModal();
-      return;
-    }
-
-    const botPickBtn = e.target.closest('[data-action="bot-pick-manual"]');
-    if (botPickBtn && ui.bot && ui.bot.draft) {
-      const idx = Number(botPickBtn.getAttribute('data-index'));
-      const currentEx = idx >= 0 ? ui.bot.draft.exercicios[idx] : null;
-      pickerContext = {
-        mode: 'bot',
-        replaceIndex: idx,
-        query: '',
-        categoria: (currentEx && currentEx.categoria) || 'Todos',
-      };
-      renderPickerModal();
-      return;
-    }
-
-    const botRemoveBtn = e.target.closest('[data-action="bot-remove-item"]');
-    if (botRemoveBtn && ui.bot && ui.bot.draft) {
-      const idx = Number(botRemoveBtn.getAttribute('data-index'));
-      ui.bot.draft.exercicios.splice(idx, 1);
-      renderCurrentTab();
-      return;
-    }
-
-    if (e.target.closest('[data-hybrid-close-picker]')) {
-      pickerContext = null;
-      if (editorState) renderEditorModal();
-      else closeAllHybridModals();
-      return;
-    }
-
-    const selectExBtn = e.target.closest('[data-hybrid-select-ex]');
-    if (selectExBtn && pickerContext) {
-      const exId = selectExBtn.getAttribute('data-hybrid-select-ex');
-      const catalog = typeof getFullCatalog === 'function' ? getFullCatalog() : [];
-      const chosen = catalog.find((item) => item.id === exId);
-      if (!chosen) return;
-
-      if (pickerContext.mode === 'bot' && ui.bot && ui.bot.draft) {
-        const mapped = mapCatalogExToBlockItem(chosen, ui.bot.draft.objetivo);
-        if (pickerContext.replaceIndex >= 0) {
-          ui.bot.draft.exercicios[pickerContext.replaceIndex] = mapped;
-        } else {
-          ui.bot.draft.exercicios.push(mapped);
-        }
-        if (!ui.bot.draft.grupos.includes(chosen.categoria)) {
-          ui.bot.draft.grupos.push(chosen.categoria);
-        }
-        closeAllHybridModals();
-        renderCurrentTab();
-        showToast(`"${chosen.nome}" incluído na sugestão!`);
-        return;
-      }
-
-      if (pickerContext.mode === 'editor' && editorState) {
-        const mapped = mapCatalogExToBlockItem(chosen, editorState.objetivo);
-        if (pickerContext.replaceIndex >= 0) {
-          editorState.exercicios[pickerContext.replaceIndex] = mapped;
-        } else {
-          editorState.exercicios.push(mapped);
-        }
-        pickerContext = null;
-        renderEditorModal();
-        return;
-      }
-    }
-
-    if (e.target.closest('[data-ed-add]')) {
-      pickerContext = { mode: 'editor', replaceIndex: -1, query: '', categoria: 'Todos' };
-      renderPickerModal();
-      return;
-    }
-
-    const repBtn = e.target.closest('[data-ed-replace]');
-    if (repBtn && editorState) {
-      const idx = Number(repBtn.getAttribute('data-ed-replace'));
-      const cur = editorState.exercicios[idx];
-      pickerContext = {
-        mode: 'editor',
-        replaceIndex: idx,
-        query: '',
-        categoria: (cur && cur.categoria) || 'Todos',
-      };
-      renderPickerModal();
-      return;
-    }
-
-    const remBtn = e.target.closest('[data-ed-remove]');
-    if (remBtn && editorState) {
-      const idx = Number(remBtn.getAttribute('data-ed-remove'));
-      editorState.exercicios.splice(idx, 1);
-      renderEditorModal();
-      return;
-    }
-
-    const moveBtn = e.target.closest('[data-ed-move]');
-    if (moveBtn && editorState) {
-      const idx = Number(moveBtn.getAttribute('data-ed-idx'));
-      const dir = Number(moveBtn.getAttribute('data-ed-move'));
-      const target = idx + dir;
-      if (target >= 0 && target < editorState.exercicios.length) {
-        const temp = editorState.exercicios[idx];
-        editorState.exercicios[idx] = editorState.exercicios[target];
-        editorState.exercicios[target] = temp;
-        renderEditorModal();
-      }
-      return;
-    }
-
-    if (e.target.closest('[data-ed-cancel]')) {
-      closeAllHybridModals();
-      return;
-    }
-
-    if (e.target.closest('[data-ed-save]') && editorState) {
-      if (editorState.exercicios.length === 0) {
-        showToast('Adicione pelo menos 1 exercício antes de salvar.');
-        return;
-      }
-      const nomeFinal = (editorState.nome || 'Treino Personalizado').trim();
-      const gruposUnicos = [...new Set(editorState.exercicios.map((x) => x.categoria).filter(Boolean))];
-      if (editorState.id) {
-        const idx = (state.workoutBlocks || []).findIndex((b) => b.id === editorState.id);
-        if (idx >= 0) {
-          state.workoutBlocks[idx] = {
-            ...state.workoutBlocks[idx],
-            nome: nomeFinal,
-            objetivo: editorState.objetivo,
-            grupos: gruposUnicos,
-            exercicios: editorState.exercicios.map((x) => ({ ...x })),
-          };
-        }
-      } else {
-        state.workoutBlocks.unshift({
-          id: `blk-${Date.now()}`,
-          nome: nomeFinal,
-          objetivo: editorState.objetivo,
-          grupos: gruposUnicos,
-          exercicios: editorState.exercicios.map((x) => ({ ...x })),
-        });
-      }
-      saveState();
-      closeAllHybridModals();
-      ui.treinosSubTab = 'fichas';
-      renderCurrentTab();
-      showToast(`Ficha "${nomeFinal}" salva com sucesso!`);
-    }
-  });
-})();
-
 
     switch (action) {
+      case 'open-block-editor':
+        hybridEditor.openEditor(actionEl.getAttribute('data-id'));
+        break;
+
+      case 'bot-pick-manual': {
+        if (!ui.bot || !ui.bot.draft) break;
+        const idx = Number(actionEl.getAttribute('data-index'));
+        const cur = idx >= 0 ? ui.bot.draft.exercicios[idx] : null;
+        hybridEditor.openPicker('bot', idx, (cur && cur.categoria) || 'Todos');
+        break;
+      }
+
+      case 'bot-remove-item': {
+        if (!ui.bot || !ui.bot.draft) break;
+        const idx = Number(actionEl.getAttribute('data-index'));
+        ui.bot.draft.exercicios.splice(idx, 1);
+        renderCurrentTab();
+        break;
+      }
+
+      case 'hybrid-close-picker':
+        hybridEditor.pickerContext = null;
+        if (hybridEditor.editorState) hybridEditor.render();
+        else hybridEditor.closeAll();
+        break;
+
+      case 'hybrid-select-ex':
+        hybridEditor.selectExercise(actionEl.getAttribute('data-ex-id'));
+        break;
+
+      case 'ed-add':
+        hybridEditor.openPicker('editor', -1, 'Todos');
+        break;
+
+      case 'ed-replace': {
+        if (!hybridEditor.editorState) break;
+        const idx = Number(actionEl.getAttribute('data-idx'));
+        const cur = hybridEditor.editorState.exercicios[idx];
+        hybridEditor.openPicker('editor', idx, (cur && cur.categoria) || 'Todos');
+        break;
+      }
+
+      case 'ed-remove': {
+        if (!hybridEditor.editorState) break;
+        const idx = Number(actionEl.getAttribute('data-idx'));
+        hybridEditor.editorState.exercicios.splice(idx, 1);
+        hybridEditor.render();
+        break;
+      }
+
+      case 'ed-move': {
+        if (!hybridEditor.editorState) break;
+        const idx = Number(actionEl.getAttribute('data-idx'));
+        const dir = Number(actionEl.getAttribute('data-dir'));
+        const target = idx + dir;
+        const list = hybridEditor.editorState.exercicios;
+        if (target >= 0 && target < list.length) {
+          const tmp = list[idx];
+          list[idx] = list[target];
+          list[target] = tmp;
+          hybridEditor.render();
+        }
+        break;
+      }
+
+      case 'ed-cancel':
+        hybridEditor.closeAll();
+        break;
+
+      case 'ed-save':
+        hybridEditor.saveEditor();
+        break;
       case 'close-modal':
         closeModal();
         break;
@@ -4970,6 +4972,7 @@ document.addEventListener('visibilitychange', () => {
   });
 
 })();
+
 
 
 
