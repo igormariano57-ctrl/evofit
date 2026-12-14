@@ -2277,7 +2277,7 @@ const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_mFewNMnDrKOgxvTlInAbmg_jMEnBGh
         const objLabel = (OBJETIVOS_CONFIG[blk.objetivo] || OBJETIVOS_CONFIG.hipertrofia).label.split(' / ')[0];
 
         return `
-          <article class="card" style="display:flex;flex-direction:column;justify-content:space-between;gap:14px">
+          <article class="card" style="display:flex;flex-direction:column;justify-content:space-between;gap:12px;width:100%;max-width:100%;margin:0 auto;box-sizing:border-box;min-width:0">
             <div>
               <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px">
                 <h2 class="section-title" style="font-size:1.1rem">${escapeHtml(blk.nome)}</h2>
@@ -2345,7 +2345,7 @@ const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_mFewNMnDrKOgxvTlInAbmg_jMEnBGh
         </div>
       </div>
 
-      <div class="grid-auto-cards">
+      <div class="grid-auto-cards" style="display:flex;flex-direction:column;gap:12px;width:100%;max-width:100%;margin:0 auto;box-sizing:border-box">
         ${cards || `<div class="card"><p style="color:var(--text-muted)">Nenhuma ficha salva ainda. Use o Body-Builder Bot para gerar seu primeiro bloco muscular.</p></div>`}
       </div>
 
@@ -2584,35 +2584,39 @@ const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_mFewNMnDrKOgxvTlInAbmg_jMEnBGh
         const bsNum = inBiset ? bisetOrder.indexOf(ex.bisetGroup) + 1 : 0;
         const bsSuffix = isSameAsPrev ? 'B' : 'A';
 
+        const exDoneCount = ex.sets.filter((s) => s.done).length;
+        const exTotalCount = ex.sets.length;
+        const isCollapsed = Boolean(ex.collapsed);
+
         const bisetBanner = inBiset
-          ? `<div style="display:inline-flex;align-items:center;gap:6px;background:rgba(16,185,129,0.16);color:#34d399;border:1px solid rgba(16,185,129,0.35);font-size:0.74rem;font-weight:800;padding:3px 10px;border-radius:999px;width:fit-content">BI-SET ${bsNum}${bsSuffix} · Combinado com ${escapeHtml((isSameAsPrev ? prev.nome : next.nome))}</div>`
+          ? `<div style="display:inline-flex;align-items:center;gap:6px;background:rgba(16,185,129,0.16);color:#34d399;border:1px solid rgba(16,185,129,0.35);font-size:0.72rem;font-weight:800;padding:2px 9px;border-radius:999px;width:fit-content">BI-SET ${bsNum}${bsSuffix} · com ${escapeHtml((isSameAsPrev ? prev.nome : next.nome))}</div>`
           : '';
 
         const setCards = ex.sets
           .map(
             (set, setIdx) => `
-            <div style="display:flex;flex-direction:column;gap:10px;padding:12px;border-radius:10px;border:1px solid ${
+            <div style="display:flex;flex-direction:column;gap:6px;padding:8px 10px;border-radius:8px;border:1px solid ${
               set.done ? 'rgba(16,185,129,0.45)' : 'var(--border-hairline)'
             };background:${set.done ? 'rgba(16,185,129,0.08)' : 'var(--bg-surface)'}">
-              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
-                <span class="font-mono-num" style="font-weight:800;font-size:0.88rem;color:${
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
+                <span class="font-mono-num" style="font-weight:800;font-size:0.8rem;color:${
                   set.done ? '#34d399' : 'var(--text-primary)'
                 }">Série ${setIdx + 1}</span>
-                <span class="font-mono-num" style="font-size:0.78rem;color:var(--text-muted)">Anterior: ${
+                <span class="font-mono-num" style="font-size:0.74rem;color:var(--text-muted)">Ant: ${
                   record ? ` kg` : '—'
                 }</span>
               </div>
 
-              <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">
+              <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">
                 <div class="field" style="margin:0">
-                  <label class="field-label" for="w-${exIdx}-${setIdx}" style="font-size:0.74rem">Carga (kg)</label>
+                  <label class="field-label" for="w-${exIdx}-${setIdx}" style="font-size:0.68rem;margin-bottom:2px">Carga (kg)</label>
                   <input
                     type="number"
                     step="0.5"
                     min="0"
                     id="w-${exIdx}-${setIdx}"
                     class="input font-mono-num"
-                    style="text-align:center;font-weight:700"
+                    style="text-align:center;font-weight:700;padding:5px 6px;font-size:0.88rem;height:34px"
                     value="${set.weight !== '' && set.weight !== null ? set.weight : ''}"
                     placeholder="kg"
                     data-action="active-set-input"
@@ -2623,12 +2627,12 @@ const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_mFewNMnDrKOgxvTlInAbmg_jMEnBGh
                 </div>
 
                 <div class="field" style="margin:0">
-                  <label class="field-label" for="r-${exIdx}-${setIdx}" style="font-size:0.74rem">Repetições</label>
+                  <label class="field-label" for="r-${exIdx}-${setIdx}" style="font-size:0.68rem;margin-bottom:2px">Repetições</label>
                   <input
                     type="text"
                     id="r-${exIdx}-${setIdx}"
                     class="input font-mono-num"
-                    style="text-align:center;font-weight:700"
+                    style="text-align:center;font-weight:700;padding:5px 6px;font-size:0.88rem;height:34px"
                     value="${escapeHtml(set.reps)}"
                     placeholder="reps"
                     data-action="active-set-input"
@@ -2642,14 +2646,14 @@ const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_mFewNMnDrKOgxvTlInAbmg_jMEnBGh
               <button
                 type="button"
                 class="btn ${set.done ? 'btn-primary' : 'btn-secondary'} btn-sm btn-block"
-                style="justify-content:center;padding:10px;font-weight:700"
+                style="justify-content:center;padding:6px 10px;font-size:0.82rem;font-weight:700"
                 data-action="toggle-active-set"
                 data-ex-index="${exIdx}"
                 data-set-index="${setIdx}"
                 aria-pressed="${set.done}"
                 aria-label="Concluir série ${setIdx + 1} de ${escapeHtml(ex.nome)}"
               >
-                ${iconSvg('check', 16)} ${set.done ? 'Série Concluída' : 'Concluir Série'}
+                ${iconSvg('check', 14)} ${set.done ? 'Concluída' : 'Concluir Série'}
               </button>
             </div>
           `
@@ -2657,33 +2661,51 @@ const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_mFewNMnDrKOgxvTlInAbmg_jMEnBGh
           .join('');
 
         return `
-          <article class="card" style="${inBiset ? 'border:1px solid rgba(16,185,129,0.45);' : ''}${
+          <article class="card" style="width:100%;max-width:100%;margin:0 auto;box-sizing:border-box;${inBiset ? 'border:1px solid rgba(16,185,129,0.45);' : ''}${
           isSameAsPrev ? 'margin-top:-6px;' : ''
         }">
-            <div style="display:flex;flex-direction:column;gap:12px">
+            <div style="display:flex;flex-direction:column;gap:10px">
               ${bisetBanner}
-              <div style="display:flex;align-items:flex-start;gap:12px;width:100%">
-                <div style="flex-shrink:0">${renderGifFrame(ex, true)}</div>
-                <div style="flex:1;min-width:0">
-                  <h3 style="font-size:1.02rem;line-height:1.25;word-break:normal;overflow-wrap:break-word">${escapeHtml(ex.nome)}</h3>
-                  <div class="meta-line" style="margin-top:4px">
-                    <span>${escapeHtml(ex.categoria)}</span>
-                    <span class="meta-sep">·</span>
-                    <span>${ex.modalidade === 'calistenia' ? 'Calistenia' : ex.modalidade === 'aerobico' ? 'Aeróbico' : 'Musculação'}</span>
-                    <span class="meta-sep">·</span>
-                    <span class="font-mono-num">Descanso ${ex.descanso}s</span>
-                  </div>
-                  <div class="meta-line" style="margin-top:3px">
-                    <span class="meta-amber">${escapeHtml(lastLabel)}</span>
+              <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;width:100%">
+                <div style="display:flex;align-items:flex-start;gap:10px;flex:1;min-width:0">
+                  <div style="flex-shrink:0">${renderGifFrame(ex, true)}</div>
+                  <div style="flex:1;min-width:0">
+                    <h3 style="font-size:0.98rem;line-height:1.25;word-break:normal;overflow-wrap:break-word">${escapeHtml(ex.nome)}</h3>
+                    <div class="meta-line" style="margin-top:3px">
+                      <span>${escapeHtml(ex.categoria)}</span>
+                      <span class="meta-sep">·</span>
+                      <span class="font-mono-num">${exDoneCount}/${exTotalCount} séries</span>
+                      <span class="meta-sep">·</span>
+                      <span class="font-mono-num">${ex.descanso}s</span>
+                    </div>
+                    <div class="meta-line" style="margin-top:2px">
+                      <span class="meta-amber">${escapeHtml(lastLabel)}</span>
+                    </div>
                   </div>
                 </div>
+
+                <button
+                  type="button"
+                  class="btn btn-secondary btn-sm"
+                  style="flex-shrink:0;padding:6px 10px;font-weight:700"
+                  data-action="toggle-active-collapse"
+                  data-ex-index="${exIdx}"
+                  aria-expanded="${!isCollapsed}"
+                  title="Recolher ou expandir exercício"
+                >
+                  ${isCollapsed ? '▸ Expandir' : '▾ Recolher'}
+                </button>
               </div>
 
+              ${
+                isCollapsed
+                  ? ''
+                  : `
               <button type="button" class="btn btn-outline btn-sm btn-block" data-action="open-swap-modal" data-ex-index="${exIdx}">
-                ${iconSvg('shuffle', 15)} Trocar Exercício (Qualquer Grupo)
+                ${iconSvg('shuffle', 14)} Trocar Exercício (Qualquer Grupo)
               </button>
 
-              <div style="display:flex;flex-direction:column;gap:10px">
+              <div style="display:flex;flex-direction:column;gap:7px">
                 ${setCards}
               </div>
 
@@ -2695,12 +2717,13 @@ const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_mFewNMnDrKOgxvTlInAbmg_jMEnBGh
                   ${iconSvg('timer', 14)} Descanso ${ex.descanso || 90}s
                 </button>
               </div>
+              `
+              }
             </div>
           </article>
         `;
       })
       .join('');
-
     return `
       <section class="card" aria-label="Cabeçalho do treino ativo">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
@@ -2965,7 +2988,7 @@ const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_mFewNMnDrKOgxvTlInAbmg_jMEnBGh
         ${ui.biblioteca.categoria !== 'Todos' ? `<span class="meta-sep">·</span><span>Categoria: ${escapeHtml(ui.biblioteca.categoria)}</span>` : ''}
       </div>
 
-      <div class="grid-auto-cards">
+      <div class="grid-auto-cards" style="display:flex;flex-direction:column;gap:12px;width:100%;max-width:100%;margin:0 auto;box-sizing:border-box">
         ${
           cards ||
           `<div class="card"><p style="color:var(--text-muted)">Nenhum exercício encontrado com esses filtros. Tente outro termo ou cadastre um novo exercício.</p></div>`
@@ -4335,6 +4358,17 @@ const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_mFewNMnDrKOgxvTlInAbmg_jMEnBGh
         break;
       }
 
+      case 'toggle-active-collapse': {
+        const exIdx = Number(actionEl.getAttribute('data-ex-index'));
+        const aw = state.activeWorkout;
+        if (aw && aw.exercicios[exIdx]) {
+          aw.exercicios[exIdx].collapsed = !aw.exercicios[exIdx].collapsed;
+          saveState();
+          renderCurrentTab();
+        }
+        break;
+      }
+
       case 'ed-biset': {
         const idx = Number(actionEl.getAttribute('data-idx'));
         hybridEditor.toggleBisetWithNext(idx);
@@ -5187,6 +5221,9 @@ document.addEventListener('visibilitychange', () => {
   });
 
 })();
+
+
+
 
 
 
