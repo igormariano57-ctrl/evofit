@@ -2457,12 +2457,22 @@ const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_mFewNMnDrKOgxvTlInAbmg_jMEnBGh
         }
       }
       return `
-        <tr>
-          <td style="font-weight:600">${escapeHtml(label)}</td>
-          <td class="font-mono-num" style="color:var(--text-muted)">${pNum !== null ? `${pNum.toFixed(1)} ${unit}` : '—'}</td>
-          <td class="font-mono-num" style="font-weight:700">${cNum.toFixed(1)} ${unit}</td>
-          <td class="font-mono-num">${deltaHtml}</td>
-        </tr>
+        <div class="compare-metric-card" style="padding:12px 14px;border-radius:12px;border:1px solid var(--border-subtle,rgba(148,163,184,0.22));background:var(--bg-surface-alt,rgba(148,163,184,0.05));display:flex;flex-direction:column;gap:10px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+            <span style="font-weight:700;font-size:0.94rem;color:var(--text-primary)">${escapeHtml(label)}</span>
+            <span class="font-mono-num" style="font-size:0.82rem;font-weight:700;">${deltaHtml}</span>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <div style="padding:8px 10px;border-radius:8px;background:rgba(148,163,184,0.08);border:1px solid rgba(148,163,184,0.14);">
+              <div style="font-size:0.68rem;text-transform:uppercase;letter-spacing:0.05em;color:var(--text-muted);margin-bottom:2px;">Anterior</div>
+              <div class="font-mono-num" style="font-size:0.95rem;font-weight:500;color:var(--text-muted);">${pNum !== null ? `${pNum.toFixed(1)} ${unit}` : '—'}</div>
+            </div>
+            <div style="padding:8px 10px;border-radius:8px;background:rgba(16,185,129,0.10);border:1px solid rgba(16,185,129,0.32);">
+              <div style="font-size:0.68rem;text-transform:uppercase;letter-spacing:0.05em;color:#10b981;font-weight:700;margin-bottom:2px;">Atual</div>
+              <div class="font-mono-num" style="font-size:1.05rem;font-weight:800;color:var(--text-primary);">${cNum.toFixed(1)} ${unit}</div>
+            </div>
+          </div>
+        </div>
       `;
     };
 
@@ -2579,18 +2589,8 @@ const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_mFewNMnDrKOgxvTlInAbmg_jMEnBGh
         ${
           latest
             ? `
-            <div class="table-scroll">
-              <table class="data-table">
-                <thead>
-                  <tr>
-                    <th>Medida</th>
-                    <th>Anterior</th>
-                    <th>Atual</th>
-                    <th>Variação</th>
-                  </tr>
-                </thead>
-                <tbody>${comparisonRows}</tbody>
-              </table>
+            <div style="display:flex;flex-direction:column;gap:10px;width:100%;">
+              ${comparisonRows}
             </div>
           `
             : `<p style="color:var(--text-muted);font-size:0.9rem">Registre sua primeira avaliação física para comparar circunferências, composição corporal e dobras cutâneas.</p>`
@@ -4530,6 +4530,7 @@ document.addEventListener('visibilitychange', () => {
     observer.observe(document.body, { childList: true, subtree: true });
   });
 })();
+
 
 
 
