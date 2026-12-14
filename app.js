@@ -1889,52 +1889,127 @@ const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_mFewNMnDrKOgxvTlInAbmg_jMEnBGh
 
       let dragFromIdx = null;
       let dragOverIdx = null;
+      let startY = 0;
+      let activeCard = null;
 
-      const clearHighlights = () => {
-        container.querySelectorAll('[data-ed-card-idx]').forEach((card) => {
-          card.style.opacity = '1';
-          card.style.outline = '';
+      const cards = () => Array.from(container.querySelectorAll('[data-ed-card-idx]'));
+
+      const resetVisuals = () => {
+        cards().forEach((c) => {
+          c.style.transform = '';
+          c.style.zIndex = '';
+          c.style.boxShadow = '';
+          c.style.opacity = '1';
+          c.style.outline = '';
+          c.style.transition = '';
         });
       };
 
+      const updateTarget = (clientY) => {
+        if (activeCard) {
+          const dy = clientY - startY;
+          activeCard.style.transform = `translateY(${dy}px) scale(1.02)`;
+        }
+        const all = cards();
+        let closestIdx = dragFromIdx;
+        all.forEach((card) => {
+          const idx = Number(card.getAttribute('data-ed-card-idx'));
+          card.style.outline = '';
+          if (idx === dragFromIdx) return;
+          const rect = card.getBoundingClientRect();
+          const midY = rect.top + rect.height / 2;
+          if ((dragFromIdx < idx && clientY > midY) || (dragFromIdx > idx && clientY < midY)) {
+            closestIdx = idx;
+          }
+        });
+        dragOverIdx = closestIdx;
+        if (dragOverIdx !== null && dragOverIdx !== dragFromIdx) {
+          const targetCard = container.querySelector(`[data-ed-card-idx="${dragOverIdx}"]`);
+          if (targetCard) {
+            targetCard.style.outline = '2px solid var(--accent-primary, #10b981)';
+          }
+        }
+      };
+
       container.querySelectorAll('[data-drag-handle]').forEach((handle) => {
-        handle.addEventListener('pointerdown', (e) => {
+        handle.style.touchAction = 'none';
+        handle.style.userSelect = 'none';
+
+        const startDrag = (idx, clientY) => {
+          dragFromIdx = idx;
+          dragOverIdx = idx;
+          startY = clientY;
+          activeCard = container.querySelector(`[data-ed-card-idx="${idx}"]`);
+          if (activeCard) {
+            activeCard.style.transition = 'none';
+            activeCard.style.zIndex = '50';
+            activeCard.style.opacity = '0.92';
+            activeCard.style.boxShadow = '0 12px 28px rgba(0,0,0,0.45)';
+          }
+        };
+
+        const endDrag = () => {
+          const from = dragFromIdx;
+          const to = dragOverIdx;
+          dragFromIdx = null;
+          dragOverIdx = null;
+          activeCard = null;
+          resetVisuals();
+          if (from !== null && to !== null && from !== to) {
+            this.moveExercise(from, to);
+          }
+        };
+
+        // Suporte nativo a toque (Android WebView / Chrome)
+        handle.addEventListener(
+          'touchstart',
+          (e) => {
+            if (!e.touches || !e.touches[0]) return;
+            e.preventDefault();
+            e.stopPropagation();
+            startDrag(Number(handle.getAttribute('data-drag-handle')), e.touches[0].clientY);
+          },
+          { passive: false }
+        );
+
+        handle.addEventListener(
+          'touchmove',
+          (e) => {
+            if (dragFromIdx === null || !e.touches || !e.touches[0]) return;
+            e.preventDefault();
+            e.stopPropagation();
+            updateTarget(e.touches[0].clientY);
+          },
+          { passive: false }
+        );
+
+        handle.addEventListener('touchend', () => {
+          if (dragFromIdx !== null) endDrag();
+        });
+
+        handle.addEventListener('touchcancel', () => {
+          if (dragFromIdx !== null) endDrag();
+        });
+
+        // Suporte a mouse / desktop
+        handle.addEventListener('mousedown', (e) => {
+          if (e.button !== 0) return;
           e.preventDefault();
-          dragFromIdx = Number(handle.getAttribute('data-drag-handle'));
-          dragOverIdx = dragFromIdx;
-          const originCard = container.querySelector(`[data-ed-card-idx="${dragFromIdx}"]`);
-          if (originCard) originCard.style.opacity = '0.55';
+          startDrag(Number(handle.getAttribute('data-drag-handle')), e.clientY);
 
-          const onPointerMove = (moveEvt) => {
-            const targetEl = document.elementFromPoint(moveEvt.clientX, moveEvt.clientY);
-            const targetCard = targetEl ? targetEl.closest('[data-ed-card-idx]') : null;
-            clearHighlights();
-            if (originCard) originCard.style.opacity = '0.55';
-            if (targetCard) {
-              dragOverIdx = Number(targetCard.getAttribute('data-ed-card-idx'));
-              if (dragOverIdx !== dragFromIdx) {
-                targetCard.style.outline = '2px solid var(--accent-primary, #10b981)';
-              }
-            }
+          const onMouseMove = (mv) => {
+            if (dragFromIdx !== null) updateTarget(mv.clientY);
           };
-
-          const onPointerUp = () => {
-            window.removeEventListener('pointermove', onPointerMove);
-            window.removeEventListener('pointerup', onPointerUp);
-            clearHighlights();
-            if (dragFromIdx !== null && dragOverIdx !== null && dragFromIdx !== dragOverIdx) {
-              this.moveExercise(dragFromIdx, dragOverIdx);
-            }
-            dragFromIdx = null;
-            dragOverIdx = null;
+          const onMouseUp = () => {
+            window.removeEventListener('mousemove', onMouseMove);
+            window.removeEventListener('mouseup', onMouseUp);
+            if (dragFromIdx !== null) endDrag();
           };
-
-          window.addEventListener('pointermove', onPointerMove);
-          window.addEventListener('pointerup', onPointerUp);
+          window.addEventListener('mousemove', onMouseMove);
+          window.addEventListener('mouseup', onMouseUp);
         });
       });
     },
-
     render() {
       if (this.pickerContext) {
         this.renderPicker();
@@ -5221,6 +5296,7 @@ document.addEventListener('visibilitychange', () => {
   });
 
 })();
+
 
 
 
