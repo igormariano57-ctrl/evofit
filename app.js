@@ -2920,7 +2920,7 @@ const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_mFewNMnDrKOgxvTlInAbmg_jMEnBGh
           <div>
             <div class="field-label" style="margin-bottom:6px">1.1 Foco Anatômico (Opcional · Biomecânica)</div>
             <div class="filter-bar">
-              ${FOCOS_ANATOMICOS.map((f) => `
+              ${(EvoFitEngine.FOCOS_ANATOMICOS || []).map((f) => `
                 <button
                   type="button"
                   class="filter-btn${(bot.focoAnatomico || 'equilibrado') === f.id ? ' is-active' : ''}"
@@ -3321,8 +3321,6 @@ const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_mFewNMnDrKOgxvTlInAbmg_jMEnBGh
             ${renderGifFrame(ex, false)}
             <div style="flex:1">
               <h2 style="font-size:0.96rem;line-height:1.3">${escapeHtml(ex.nome)}</h2>
-              ${ex.cadencia ? `<div style="margin-top:4px"><span style="font-size:0.72rem;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--bg-subtle);color:var(--text-primary);border:1px solid var(--border-hairline)">⏱️ ${escapeHtml(ex.cadencia)}</span></div>` : ''}
-              ${ex.dicaTecnica ? `<div style="font-size:0.76rem;color:var(--text-secondary);margin-top:4px;line-height:1.35">💡 ${escapeHtml(ex.dicaTecnica)}</div>` : ''}
               <div class="meta-line" style="margin-top:4px">
                 <span>${escapeHtml(ex.categoria)}</span>
                 <span class="meta-sep">·</span>
@@ -5666,6 +5664,7 @@ document.addEventListener('visibilitychange', () => {
   });
 
 })();
+
 
 
 
