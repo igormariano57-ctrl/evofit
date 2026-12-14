@@ -2666,12 +2666,12 @@ const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_mFewNMnDrKOgxvTlInAbmg_jMEnBGh
         }">
             <div style="display:flex;flex-direction:column;gap:10px">
               ${bisetBanner}
-              <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;width:100%">
-                <div style="display:flex;align-items:flex-start;gap:10px;flex:1;min-width:0">
+              <div style="display:flex;flex-direction:column;gap:8px;width:100%">
+                <div style="display:flex;align-items:flex-start;gap:12px;width:100%">
                   <div style="flex-shrink:0">${renderGifFrame(ex, true)}</div>
                   <div style="flex:1;min-width:0">
                     <h3 style="font-size:0.98rem;line-height:1.25;word-break:normal;overflow-wrap:break-word">${escapeHtml(ex.nome)}</h3>
-                    <div class="meta-line" style="margin-top:3px">
+                    <div class="meta-line" style="margin-top:4px">
                       <span>${escapeHtml(ex.categoria)}</span>
                       <span class="meta-sep">·</span>
                       <span class="font-mono-num">${exDoneCount}/${exTotalCount} séries</span>
@@ -2686,14 +2686,14 @@ const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_mFewNMnDrKOgxvTlInAbmg_jMEnBGh
 
                 <button
                   type="button"
-                  class="btn btn-secondary btn-sm"
-                  style="flex-shrink:0;padding:6px 10px;font-weight:700"
+                  class="btn btn-secondary btn-sm btn-block"
+                  style="justify-content:center;padding:6px 10px;font-weight:700;width:100%"
                   data-action="toggle-active-collapse"
                   data-ex-index="${exIdx}"
                   aria-expanded="${!isCollapsed}"
                   title="Recolher ou expandir exercício"
                 >
-                  ${isCollapsed ? '▸ Expandir' : '▾ Recolher'}
+                  ${isCollapsed ? '▸ Expandir Séries' : '▾ Recolher Séries'}
                 </button>
               </div>
 
@@ -5221,6 +5221,7 @@ document.addEventListener('visibilitychange', () => {
   });
 
 })();
+
 
 
 
