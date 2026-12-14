@@ -1801,6 +1801,9 @@ const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_mFewNMnDrKOgxvTlInAbmg_jMEnBGh
             </div>
 
             <div style="display:flex;gap:8px">
+              <button type="button" class="btn btn-secondary" data-action="open-block-editor" data-id="${escapeHtml(blk.id)}" aria-label="Editar ficha ${escapeHtml(blk.nome)}">
+                ${iconSvg('edit', 15)} Editar
+              </button>
               <button type="button" class="btn btn-primary" style="flex:1" data-action="start-block" data-id="${escapeHtml(blk.id)}">
                 ${iconSvg('play', 16)} Iniciar Treino
               </button>
@@ -1822,11 +1825,16 @@ const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_mFewNMnDrKOgxvTlInAbmg_jMEnBGh
     }).join('');
 
     return `
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
-        <div class="meta-line">Rotação livre sem dias fixos da semana — escolha o bloco descansado.</div>
-        <button type="button" class="btn btn-secondary btn-sm" data-action="treinos-subtab" data-subtab="bot">
-          ${iconSvg('plus', 15)} Montar Nova Ficha com Bot
-        </button>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+        <div class="meta-line">Rotação livre sem dias fixos da semana — crie manualmente ou use o Bot.</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;width:100%">
+          <button type="button" class="btn btn-primary btn-sm" style="flex:1" data-action="open-block-editor" data-id="new">
+            ${iconSvg('plus', 15)} Criar Ficha Manual
+          </button>
+          <button type="button" class="btn btn-secondary btn-sm" style="flex:1" data-action="treinos-subtab" data-subtab="bot">
+            ${iconSvg('shuffle', 15)} Montar com Bot
+          </button>
+        </div>
       </div>
 
       <div class="grid-auto-cards">
@@ -1915,23 +1923,32 @@ const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_mFewNMnDrKOgxvTlInAbmg_jMEnBGh
       const draftItems = bot.draft.exercicios
         .map(
           (ex, idx) => `
-          <div class="card card-tight" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
-            <div style="display:flex;align-items:center;gap:12px;min-width:0;flex:1">
-              ${renderGifFrame(ex, true)}
-              <div style="min-width:0">
-                <div style="font-weight:700;font-size:0.95rem">${escapeHtml(ex.nome)}</div>
-                <div class="meta-line" style="margin-top:3px">
+          <div class="card card-tight" style="display:flex;flex-direction:column;gap:10px">
+            <div style="display:flex;align-items:flex-start;gap:12px;width:100%">
+              <div style="flex-shrink:0">${renderGifFrame(ex, true)}</div>
+              <div style="flex:1;min-width:0">
+                <div style="font-weight:700;font-size:0.95rem;line-height:1.3;word-break:normal;overflow-wrap:break-word">${escapeHtml(ex.nome)}</div>
+                <div class="meta-line" style="margin-top:4px;line-height:1.4">
                   <span>${escapeHtml(ex.categoria)}</span>
                   <span class="meta-sep">·</span>
-                  <span class="${ex.modalidade === 'calistenia' ? 'meta-accent' : ''}">${ex.modalidade === 'calistenia' ? 'Calistenia / Funcional' : ex.modalidade === 'aerobico' ? 'Cardio Finalizador' : 'Musculação'}</span>
-                  <span class="meta-sep">·</span>
-                  <span class="font-mono-num">${ex.series}x ${escapeHtml(ex.reps)} · ${ex.descanso}s</span>
+                  <span class="${ex.modalidade === 'calistenia' ? 'meta-accent' : ''}">${ex.modalidade === 'calistenia' ? 'Calistenia' : ex.modalidade === 'aerobico' ? 'Cardio' : 'Musculação'}</span>
+                </div>
+                <div class="font-mono-num" style="font-size:0.8rem;color:var(--text-secondary);margin-top:4px">
+                  ${ex.series} séries × ${escapeHtml(ex.reps)} · Descanso ${ex.descanso}s
                 </div>
               </div>
             </div>
-            <button type="button" class="btn btn-secondary btn-sm" data-action="bot-reroll" data-index="${idx}">
-              ${iconSvg('shuffle', 15)} Sortear Outro
-            </button>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;border-top:1px solid var(--border-hairline);padding-top:8px">
+              <button type="button" class="btn btn-secondary btn-sm" style="flex:1" data-action="bot-reroll" data-index="${idx}">
+                ${iconSvg('shuffle', 14)} Sortear Outro
+              </button>
+              <button type="button" class="btn btn-secondary btn-sm" style="flex:1" data-action="bot-pick-manual" data-index="${idx}">
+                ${iconSvg('search', 14)} Escolher Manual
+              </button>
+              <button type="button" class="icon-action-btn" data-action="bot-remove-item" data-index="${idx}" aria-label="Remover exercício">
+                ${iconSvg('trash', 14)}
+              </button>
+            </div>
           </div>
         `
         )
@@ -1942,7 +1959,7 @@ const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_mFewNMnDrKOgxvTlInAbmg_jMEnBGh
           <div class="section-header">
             <div>
               <h2 class="section-title">Ficha Sugerida (${bot.draft.exercicios.length} exercícios)</h2>
-              <div class="meta-line" style="margin-top:2px">Troque qualquer exercício com "Sortear Outro" antes de salvar.</div>
+              <div class="meta-line" style="margin-top:2px">Sorteie, troque manualmente ou adicione qualquer exercício da biblioteca antes de salvar.</div>
             </div>
           </div>
 
@@ -1954,6 +1971,10 @@ const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_mFewNMnDrKOgxvTlInAbmg_jMEnBGh
           <div style="display:flex;flex-direction:column;gap:10px">
             ${draftItems}
           </div>
+
+          <button type="button" class="btn btn-outline btn-sm btn-block" style="margin-top:10px" data-action="bot-pick-manual" data-index="-1">
+            ${iconSvg('plus', 15)} + Adicionar Exercício da Biblioteca
+          </button>
 
           <div style="display:flex;gap:10px;margin-top:16px;flex-wrap:wrap">
             <button type="button" class="btn btn-secondary" style="flex:1" data-action="bot-save-draft" data-start="0">
@@ -4529,7 +4550,425 @@ document.addEventListener('visibilitychange', () => {
     const observer = new MutationObserver(() => injetarBotoesBackupNaAbaPerfil());
     observer.observe(document.body, { childList: true, subtree: true });
   });
+
+
+// ============================================================================
+// SISTEMA HÍBRIDO DE FICHAS (CRIAÇÃO MANUAL + EDIÇÃO DE FICHAS DO BOT)
+// ============================================================================
+(function initHybridWorkoutEditor() {
+  let editorState = null; // { id: string|null, nome: string, objetivo: string, exercicios: [] }
+  let pickerContext = null; // { mode: 'editor'|'bot', replaceIndex: number, query: string, categoria: string }
+
+  function mapCatalogExToBlockItem(ex, objetivo) {
+    const cfg = (typeof OBJETIVOS_CONFIG !== 'undefined' && OBJETIVOS_CONFIG[objetivo]) || {
+      series: 3,
+      reps: '10-12',
+      descanso: 90,
+    };
+    return {
+      id: ex.id,
+      nome: ex.nome,
+      categoria: ex.categoria,
+      modalidade: ex.modalidade || 'musculacao',
+      equipamento: ex.equipamento || '',
+      gif: ex.gif || '',
+      series: ex.modalidade === 'aerobico' ? 1 : Number(cfg.series) || 3,
+      reps: ex.modalidade === 'aerobico' ? '15-20 min' : String(cfg.reps || '10-12'),
+      descanso: ex.modalidade === 'aerobico' ? 30 : Number(cfg.descanso) || 90,
+    };
+  }
+
+  function ensureModalContainer() {
+    let el = document.getElementById('hybrid-editor-overlay');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'hybrid-editor-overlay';
+      el.style.cssText =
+        'position:fixed;inset:0;z-index:9990;background:rgba(2,6,23,0.82);backdrop-filter:blur(6px);display:none;overflow-y:auto;padding:16px;box-sizing:border-box;';
+      document.body.appendChild(el);
+    }
+    return el;
+  }
+
+  function closeAllHybridModals() {
+    editorState = null;
+    pickerContext = null;
+    const el = document.getElementById('hybrid-editor-overlay');
+    if (el) {
+      el.style.display = 'none';
+      el.innerHTML = '';
+    }
+  }
+
+  function renderPickerModal() {
+    const overlay = ensureModalContainer();
+    overlay.style.display = 'block';
+
+    const catalog = typeof getFullCatalog === 'function' ? getFullCatalog() : [];
+    const q = typeof normalizeText === 'function' ? normalizeText(pickerContext.query) : pickerContext.query.toLowerCase();
+    const filtered = catalog.filter((ex) => {
+      if (pickerContext.categoria !== 'Todos' && ex.categoria !== pickerContext.categoria) return false;
+      if (q) {
+        const hay = typeof normalizeText === 'function'
+          ? normalizeText(`${ex.nome} ${ex.categoria} ${ex.equipamento}`)
+          : `${ex.nome} ${ex.categoria} ${ex.equipamento}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    const cats = ['Todos', ...(typeof CATEGORIAS_MUSCULARES !== 'undefined' ? CATEGORIAS_MUSCULARES : [])];
+    const catOptions = cats
+      .map(
+        (c) =>
+          `<option value="${escapeHtml(c)}"${pickerContext.categoria === c ? ' selected' : ''}>${
+            c === 'Todos' ? 'Todas as categorias musculares' : escapeHtml(c)
+          }</option>`
+      )
+      .join('');
+
+    const listHtml = filtered
+      .slice(0, 60)
+      .map(
+        (ex) => `
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px;border:1px solid var(--border-hairline);border-radius:10px;background:var(--bg-surface)">
+          <div style="display:flex;align-items:center;gap:10px;min-width:0;flex:1">
+            <div style="flex-shrink:0">${typeof renderGifFrame === 'function' ? renderGifFrame(ex, true) : ''}</div>
+            <div style="min-width:0;flex:1">
+              <div style="font-weight:700;font-size:0.9rem;line-height:1.25;word-break:normal;overflow-wrap:break-word">${escapeHtml(ex.nome)}</div>
+              <div class="meta-line" style="margin-top:3px">${escapeHtml(ex.categoria)} · ${escapeHtml(ex.equipamento || '')}</div>
+            </div>
+          </div>
+          <button type="button" class="btn btn-primary btn-sm" style="flex-shrink:0" data-hybrid-select-ex="${escapeHtml(ex.id)}">
+            ${pickerContext.replaceIndex >= 0 ? 'Trocar' : 'Adicionar'}
+          </button>
+        </div>
+      `
+      )
+      .join('');
+
+    overlay.innerHTML = `
+      <div class="card" style="max-width:640px;margin:0 auto;display:flex;flex-direction:column;gap:14px">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
+          <div>
+            <h2 class="section-title">${pickerContext.replaceIndex >= 0 ? 'Trocar Exercício' : 'Adicionar Exercício'}</h2>
+            <div class="meta-line">Escolha qualquer exercício da biblioteca (${filtered.length} encontrados)</div>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" data-hybrid-close-picker="1">Voltar</button>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:10px">
+          <input type="search" id="hybrid-picker-search" class="input" placeholder="Buscar por nome (ex: Mesa Flexora, Stiff, Supino...)" value="${escapeHtml(pickerContext.query)}" />
+          <select id="hybrid-picker-cat" class="select">${catOptions}</select>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:8px;max-height:58vh;overflow-y:auto;padding-right:2px">
+          ${listHtml || '<p style="color:var(--text-muted);font-size:0.9rem">Nenhum exercício encontrado com esses filtros.</p>'}
+        </div>
+      </div>
+    `;
+
+    const searchInput = document.getElementById('hybrid-picker-search');
+    if (searchInput) {
+      searchInput.addEventListener('input', (e) => {
+        pickerContext.query = e.target.value;
+        const cursorPos = e.target.selectionStart;
+        renderPickerModal();
+        const reInput = document.getElementById('hybrid-picker-search');
+        if (reInput) {
+          reInput.focus();
+          reInput.setSelectionRange(cursorPos, cursorPos);
+        }
+      });
+    }
+
+    const catSelect = document.getElementById('hybrid-picker-cat');
+    if (catSelect) {
+      catSelect.addEventListener('change', (e) => {
+        pickerContext.categoria = e.target.value;
+        renderPickerModal();
+      });
+    }
+  }
+
+  function renderEditorModal() {
+    if (pickerContext) {
+      renderPickerModal();
+      return;
+    }
+    const overlay = ensureModalContainer();
+    overlay.style.display = 'block';
+
+    const itemsHtml = editorState.exercicios
+      .map(
+        (ex, idx) => `
+        <div class="card card-tight" style="display:flex;flex-direction:column;gap:10px;border:1px solid var(--border-hairline)">
+          <div style="display:flex;align-items:flex-start;gap:10px;width:100%">
+            <div style="flex-shrink:0">${typeof renderGifFrame === 'function' ? renderGifFrame(ex, true) : ''}</div>
+            <div style="flex:1;min-width:0">
+              <div style="font-weight:700;font-size:0.94rem;line-height:1.25;word-break:normal;overflow-wrap:break-word">${escapeHtml(ex.nome)}</div>
+              <div class="meta-line" style="margin-top:3px">${escapeHtml(ex.categoria)}</div>
+            </div>
+          </div>
+
+          <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">
+            <div class="field" style="margin:0">
+              <label class="field-label" style="font-size:0.72rem">Séries</label>
+              <input type="number" class="input font-mono-num" min="1" max="15" value="${Number(ex.series) || 3}" data-ed-field="series" data-ed-idx="${idx}" />
+            </div>
+            <div class="field" style="margin:0">
+              <label class="field-label" style="font-size:0.72rem">Reps / Tempo</label>
+              <input type="text" class="input font-mono-num" maxlength="20" value="${escapeHtml(String(ex.reps || '10-12'))}" data-ed-field="reps" data-ed-idx="${idx}" />
+            </div>
+            <div class="field" style="margin:0">
+              <label class="field-label" style="font-size:0.72rem">Descanso (s)</label>
+              <input type="number" class="input font-mono-num" min="0" max="600" step="15" value="${Number(ex.descanso) || 90}" data-ed-field="descanso" data-ed-idx="${idx}" />
+            </div>
+          </div>
+
+          <div style="display:flex;gap:6px;justify-content:flex-end;border-top:1px solid var(--border-hairline);padding-top:8px">
+            <button type="button" class="btn btn-secondary btn-sm" data-ed-move="-1" data-ed-idx="${idx}" ${idx === 0 ? 'disabled' : ''}>↑</button>
+            <button type="button" class="btn btn-secondary btn-sm" data-ed-move="1" data-ed-idx="${idx}" ${idx === editorState.exercicios.length - 1 ? 'disabled' : ''}>↓</button>
+            <button type="button" class="btn btn-secondary btn-sm" style="flex:1" data-ed-replace="${idx}">Trocar Exercício</button>
+            <button type="button" class="icon-action-btn" data-ed-remove="${idx}" aria-label="Remover">${iconSvg('trash', 14)}</button>
+          </div>
+        </div>
+      `
+      )
+      .join('');
+
+    overlay.innerHTML = `
+      <div class="card" style="max-width:640px;margin:0 auto;display:flex;flex-direction:column;gap:14px">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
+          <h2 class="section-title">${editorState.id ? 'Editar Ficha de Treino' : 'Nova Ficha Manual'}</h2>
+          <button type="button" class="btn btn-secondary btn-sm" data-ed-cancel="1">Cancelar</button>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr;gap:10px">
+          <div class="field" style="margin:0">
+            <label for="ed-block-name" class="field-label">Nome da Ficha</label>
+            <input type="text" id="ed-block-name" class="input" placeholder="Ex: Treino B — Glúteos e Posterior" value="${escapeHtml(editorState.nome)}" maxlength="60" />
+          </div>
+          <div class="field" style="margin:0">
+            <label for="ed-block-obj" class="field-label">Objetivo</label>
+            <select id="ed-block-obj" class="select">
+              <option value="hipertrofia"${editorState.objetivo === 'hipertrofia' ? ' selected' : ''}>Hipertrofia</option>
+              <option value="definicao"${editorState.objetivo === 'definicao' ? ' selected' : ''}>Definição / Emagrecimento</option>
+              <option value="forca"${editorState.objetivo === 'forca' ? ' selected' : ''}>Força Pura</option>
+            </select>
+          </div>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:10px">
+          <div style="display:flex;align-items:center;justify-content:space-between">
+            <span class="field-label" style="margin:0">Exercícios da Ficha (${editorState.exercicios.length})</span>
+            <button type="button" class="btn btn-primary btn-sm" data-ed-add="1">+ Adicionar Exercício</button>
+          </div>
+          ${itemsHtml || '<div class="card card-tight"><p style="color:var(--text-muted);font-size:0.88rem;margin:0">Nenhum exercício adicionado ainda. Toque em "+ Adicionar Exercício" para montar seu treino.</p></div>'}
+        </div>
+
+        <div style="display:flex;gap:10px;margin-top:4px">
+          <button type="button" class="btn btn-secondary" style="flex:1" data-ed-cancel="1">Cancelar</button>
+          <button type="button" class="btn btn-primary" style="flex:1" data-ed-save="1">${iconSvg('check', 16)} Salvar Ficha</button>
+        </div>
+      </div>
+    `;
+
+    const nameInp = document.getElementById('ed-block-name');
+    if (nameInp) nameInp.addEventListener('input', (e) => { editorState.nome = e.target.value; });
+
+    const objSel = document.getElementById('ed-block-obj');
+    if (objSel) objSel.addEventListener('change', (e) => { editorState.objetivo = e.target.value; });
+
+    overlay.querySelectorAll('[data-ed-field]').forEach((inp) => {
+      inp.addEventListener('change', (e) => {
+        const idx = Number(e.target.getAttribute('data-ed-idx'));
+        const field = e.target.getAttribute('data-ed-field');
+        if (!editorState.exercicios[idx]) return;
+        if (field === 'series' || field === 'descanso') {
+          editorState.exercicios[idx][field] = Number(e.target.value) || 0;
+        } else {
+          editorState.exercicios[idx][field] = e.target.value;
+        }
+      });
+    });
+  }
+
+  document.addEventListener('click', (e) => {
+    const openEditorBtn = e.target.closest('[data-action="open-block-editor"]');
+    if (openEditorBtn) {
+      const id = openEditorBtn.getAttribute('data-id');
+      if (id === 'new') {
+        editorState = {
+          id: null,
+          nome: '',
+          objetivo: (state.profile && state.profile.objetivo) || 'hipertrofia',
+          exercicios: [],
+        };
+      } else {
+        const found = (state.workoutBlocks || []).find((b) => b.id === id);
+        if (!found) return;
+        editorState = {
+          id: found.id,
+          nome: found.nome || '',
+          objetivo: found.objetivo || 'hipertrofia',
+          exercicios: (found.exercicios || []).map((ex) => ({ ...ex })),
+        };
+      }
+      pickerContext = null;
+      renderEditorModal();
+      return;
+    }
+
+    const botPickBtn = e.target.closest('[data-action="bot-pick-manual"]');
+    if (botPickBtn && ui.bot && ui.bot.draft) {
+      const idx = Number(botPickBtn.getAttribute('data-index'));
+      const currentEx = idx >= 0 ? ui.bot.draft.exercicios[idx] : null;
+      pickerContext = {
+        mode: 'bot',
+        replaceIndex: idx,
+        query: '',
+        categoria: (currentEx && currentEx.categoria) || 'Todos',
+      };
+      renderPickerModal();
+      return;
+    }
+
+    const botRemoveBtn = e.target.closest('[data-action="bot-remove-item"]');
+    if (botRemoveBtn && ui.bot && ui.bot.draft) {
+      const idx = Number(botRemoveBtn.getAttribute('data-index'));
+      ui.bot.draft.exercicios.splice(idx, 1);
+      renderCurrentTab();
+      return;
+    }
+
+    if (e.target.closest('[data-hybrid-close-picker]')) {
+      pickerContext = null;
+      if (editorState) renderEditorModal();
+      else closeAllHybridModals();
+      return;
+    }
+
+    const selectExBtn = e.target.closest('[data-hybrid-select-ex]');
+    if (selectExBtn && pickerContext) {
+      const exId = selectExBtn.getAttribute('data-hybrid-select-ex');
+      const catalog = typeof getFullCatalog === 'function' ? getFullCatalog() : [];
+      const chosen = catalog.find((item) => item.id === exId);
+      if (!chosen) return;
+
+      if (pickerContext.mode === 'bot' && ui.bot && ui.bot.draft) {
+        const mapped = mapCatalogExToBlockItem(chosen, ui.bot.draft.objetivo);
+        if (pickerContext.replaceIndex >= 0) {
+          ui.bot.draft.exercicios[pickerContext.replaceIndex] = mapped;
+        } else {
+          ui.bot.draft.exercicios.push(mapped);
+        }
+        if (!ui.bot.draft.grupos.includes(chosen.categoria)) {
+          ui.bot.draft.grupos.push(chosen.categoria);
+        }
+        closeAllHybridModals();
+        renderCurrentTab();
+        showToast(`"${chosen.nome}" incluído na sugestão!`);
+        return;
+      }
+
+      if (pickerContext.mode === 'editor' && editorState) {
+        const mapped = mapCatalogExToBlockItem(chosen, editorState.objetivo);
+        if (pickerContext.replaceIndex >= 0) {
+          editorState.exercicios[pickerContext.replaceIndex] = mapped;
+        } else {
+          editorState.exercicios.push(mapped);
+        }
+        pickerContext = null;
+        renderEditorModal();
+        return;
+      }
+    }
+
+    if (e.target.closest('[data-ed-add]')) {
+      pickerContext = { mode: 'editor', replaceIndex: -1, query: '', categoria: 'Todos' };
+      renderPickerModal();
+      return;
+    }
+
+    const repBtn = e.target.closest('[data-ed-replace]');
+    if (repBtn && editorState) {
+      const idx = Number(repBtn.getAttribute('data-ed-replace'));
+      const cur = editorState.exercicios[idx];
+      pickerContext = {
+        mode: 'editor',
+        replaceIndex: idx,
+        query: '',
+        categoria: (cur && cur.categoria) || 'Todos',
+      };
+      renderPickerModal();
+      return;
+    }
+
+    const remBtn = e.target.closest('[data-ed-remove]');
+    if (remBtn && editorState) {
+      const idx = Number(remBtn.getAttribute('data-ed-remove'));
+      editorState.exercicios.splice(idx, 1);
+      renderEditorModal();
+      return;
+    }
+
+    const moveBtn = e.target.closest('[data-ed-move]');
+    if (moveBtn && editorState) {
+      const idx = Number(moveBtn.getAttribute('data-ed-idx'));
+      const dir = Number(moveBtn.getAttribute('data-ed-move'));
+      const target = idx + dir;
+      if (target >= 0 && target < editorState.exercicios.length) {
+        const temp = editorState.exercicios[idx];
+        editorState.exercicios[idx] = editorState.exercicios[target];
+        editorState.exercicios[target] = temp;
+        renderEditorModal();
+      }
+      return;
+    }
+
+    if (e.target.closest('[data-ed-cancel]')) {
+      closeAllHybridModals();
+      return;
+    }
+
+    if (e.target.closest('[data-ed-save]') && editorState) {
+      if (editorState.exercicios.length === 0) {
+        showToast('Adicione pelo menos 1 exercício antes de salvar.');
+        return;
+      }
+      const nomeFinal = (editorState.nome || 'Treino Personalizado').trim();
+      const gruposUnicos = [...new Set(editorState.exercicios.map((x) => x.categoria).filter(Boolean))];
+      if (editorState.id) {
+        const idx = (state.workoutBlocks || []).findIndex((b) => b.id === editorState.id);
+        if (idx >= 0) {
+          state.workoutBlocks[idx] = {
+            ...state.workoutBlocks[idx],
+            nome: nomeFinal,
+            objetivo: editorState.objetivo,
+            grupos: gruposUnicos,
+            exercicios: editorState.exercicios.map((x) => ({ ...x })),
+          };
+        }
+      } else {
+        state.workoutBlocks.unshift({
+          id: `blk-${Date.now()}`,
+          nome: nomeFinal,
+          objetivo: editorState.objetivo,
+          grupos: gruposUnicos,
+          exercicios: editorState.exercicios.map((x) => ({ ...x })),
+        });
+      }
+      saveState();
+      closeAllHybridModals();
+      ui.treinosSubTab = 'fichas';
+      renderCurrentTab();
+      showToast(`Ficha "${nomeFinal}" salva com sucesso!`);
+    }
+  });
 })();
+})();
+
 
 
 
