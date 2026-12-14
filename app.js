@@ -3894,6 +3894,203 @@ const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_mFewNMnDrKOgxvTlInAbmg_jMEnBGh
     root.innerHTML = '';
   }
 
+  function buildLiveExerciseGuidance(ex, exIndex, aw) {
+    const p = state.profile || {};
+    const list = Array.isArray(state.assessments)
+      ? state.assessments.slice().sort((a, b) => (a.date > b.date ? 1 : -1))
+      : [];
+    const latest = list.length > 0 ? list[list.length - 1] : null;
+    const idade = calculateAge(p.dataNascimento);
+    const sexo = normalizeText(p.sexo).startsWith('f') ? 'feminino' : 'masculino';
+    const alturaCm = Number(p.alturaCm) || 0;
+    const pesoKg = latest && latest.pesoKg ? Number(latest.pesoKg) : 0;
+    const bf = latest && latest.gorduraPct !== null && latest.gorduraPct !== undefined ? Number(latest.gorduraPct) : null;
+    const imc = latest && latest.imc ? Number(latest.imc) : (pesoKg > 0 && alturaCm > 0 ? Number((pesoKg / ((alturaCm / 100) ** 2)).toFixed(1)) : null);
+    const bfAlto = bf !== null ? (sexo === 'feminino' ? bf >= 28 : bf >= 20) : (imc !== null && imc >= 27);
+    const pesoAltoParaCalistenia = imc !== null && imc >= 27.5;
+    const masterAge = idade >= 45;
+
+    const blk = (state.workoutBlocks || []).find((b) => b.id === aw.blockId);
+    const objetivo = (blk && blk.objetivo) || p.objetivo || 'hipertrofia';
+    const cfg = OBJETIVOS_CONFIG[objetivo] || OBJETIVOS_CONFIG.hipertrofia;
+    const rec = (state.exerciseRecords && state.exerciseRecords[ex.exerciseId]) || null;
+    const n = normalizeText(ex.nome || '');
+    const cat = normalizeText(ex.categoria || '');
+
+    let cadencia = ex.cadencia || 'Cadenciado 3-1-2';
+    let descansoSugerido = Number(ex.descanso) || Number(cfg.descanso) || 90;
+    let seriesRepsSug = `${ex.sets ? ex.sets.length : cfg.series} séries × ${ex.reps || cfg.reps}`;
+    let metodoNome = 'Hipertrofia & Tensão Mecânica';
+
+    if (ex.modalidade === 'aerobico' || cat.includes('cardio')) {
+      metodoNome = objetivo === 'definicao' ? 'Oxidação Lipídica (HIIT / Zona 2)' : 'Condicionamento Cardiovascular';
+      cadencia = objetivo === 'definicao' ? '1 min forte (85% FCmáx) / 1 min leve' : 'Ritmo contínuo confortável (Zona 2)';
+      descansoSugerido = 45;
+    } else if (objetivo === 'forca') {
+      metodoNome = 'Força Neural & Potência';
+      cadencia = 'Strong 2-1-X (Descida 2s · Pausa 1s · Subida Explosiva)';
+      descansoSugerido = exIndex === 0 ? 150 : 120;
+    } else if (objetivo === 'definicao') {
+      metodoNome = 'Densidade Metabólica & Preservação Muscular';
+      cadencia = ex.bisetGroup ? 'Metabólico Bi-set 2-0-1 (Sem pausa entre o par)' : 'Metabólico Contínuo 2-0-1';
+      descansoSugerido = ex.bisetGroup ? 0 : (bfAlto ? 45 : 60);
+    } else {
+      metodoNome = 'Hipertrofia Miofibrilar & Metabólica';
+      if (exIndex === 0) {
+        cadencia = 'Tensão Mecânica 3-1-2 (Pausa 1s no alongamento)';
+        descansoSugerido = bfAlto ? 75 : 90;
+      } else if (n.includes('pelvica') || n.includes('abdutor') || n.includes('voador') || n.includes('crucifixo') || n.includes('extensora') || n.includes('flexora') || n.includes('elevacao')) {
+        cadencia = 'Cadenciado 2-2-1 (Pico Isométrico de 2s no topo)';
+        descansoSugerido = bfAlto ? 60 : 75;
+      } else {
+        cadencia = 'Controle Excêntrico 4-0-1 (4s segurando a descida)';
+        descansoSugerido = bfAlto ? 75 : 90;
+      }
+    }
+
+    if (masterAge && descansoSugerido > 0 && descansoSugerido < 75) {
+      descansoSugerido = 75;
+    }
+
+    const cues = [];
+    if (cat.includes('peito')) {
+      cues.push('Retraia e deprima as escápulas contra o banco antes de iniciar para proteger os ombros.');
+      if (n.includes('inclinad') || n.includes('polia baixa')) {
+        cues.push('Foco no feixe clavicular (peitoral superior): cotovelos a ~45° do tronco, desça até alongar o peitoral alto e empurre convergindo sem bater os pesos.');
+      } else {
+        cues.push('Controle a descida até a linha média do peitoral e empurre mantendo o tórax estufado.');
+      }
+    } else if (cat.includes('costas') || cat.includes('trapezio') || cat.includes('eretor')) {
+      cues.push('Inicie o movimento deprimindo os ombros (longe das orelhas) e puxando pelos cotovelos, não pelas mãos.');
+      cues.push('Segure 1 segundo com as escápulas fechadas no final da puxada/remada antes de retornar alongando.');
+    } else if (cat.includes('biceps')) {
+      cues.push('Mantenha os cotovelos fixos ao lado (ou ligeiramente à frente) do tronco, evitando balançar a lombar.');
+      cues.push('Supine bem o punho na subida e controle os 3 segundos da descida até quase estender o braço.');
+    } else if (cat.includes('triceps')) {
+      cues.push('Trave os úmeros (braços) imóveis e mova apenas os antebraços na extensão completa.');
+      cues.push('Evite abrir os cotovelos para fora na fase final para manter a tensão na cabeça longa e lateral.');
+    } else if (cat.includes('ombro')) {
+      cues.push('Abdômen contraído para não hiperextender a lombar; conduza o movimento pelos cotovelos.');
+      if (n.includes('lateral')) {
+        cues.push('Suba até a linha dos ombros com leve inclinação do tronco à frente e controle a descida sem soltar o peso.');
+      }
+    } else if (cat.includes('gluteo') || n.includes('pelvica') || n.includes('gluteo') || n.includes('abdutor')) {
+      cues.push('Mantenha o queixo próximo ao peito e faça retroversão pélvica no topo para isolar o glúteo sem sobrecarregar a lombar.');
+      cues.push('Sustente 2 segundos de contração máxima no ponto mais alto de cada repetição.');
+    } else if (cat.includes('perna') || cat.includes('panturrilha')) {
+      cues.push('Alinhe joelhos na direção da ponta dos pés e mantenha o calcanhar firme no apoio durante toda a força.');
+      if (n.includes('stiff') || n.includes('flexora')) {
+        cues.push('Empurre o quadril para trás mantendo a coluna neutra até sentir alongamento máximo dos posteriores.');
+      } else {
+        cues.push('Desça em amplitude completa controlada sem perder a curvatura natural da lombar.');
+      }
+    } else if (cat.includes('abdomen') || cat.includes('core')) {
+      cues.push('Expire forçando o umbigo para dentro no pico da flexão e evite puxar o pescoço com as mãos.');
+    } else {
+      cues.push('Mantenha postura estável, respiração coordenada (expire no esforço) e amplitude completa sem impulsos.');
+    }
+
+    if (ex.modalidade === 'calistenia') {
+      cues.push(
+        pesoAltoParaCalistenia
+          ? 'Calistenia adaptada ao peso corporal atual: priorize amplitude limpa e pause 1s antes da falha técnica.'
+          : 'Cadeia cinética fechada: mantenha glúteos e abdômen travados para transferir força sem perda de energia.'
+      );
+    }
+
+    if (ex.bisetGroup) {
+      cues.push(`Este exercício integra o ${ex.bisetGroup}: passe imediatamente para o próximo exercício do par sem descansar entre eles.`);
+    }
+
+    const bioResumo = latest
+      ? `${sexo === 'feminino' ? 'Perfil Feminino' : 'Perfil Masculino'} · ${idade} anos · ${pesoKg ? pesoKg + ' kg' : ''}${imc ? ' · IMC ' + imc : ''}${bf !== null ? ' · ' + bf + '% gordura' : ''}`
+      : `${sexo === 'feminino' ? 'Perfil Feminino' : 'Perfil Masculino'} · ${idade} anos (cadastre uma avaliação física para ajuste biométrico fino)`;
+
+    const cargaResumo = rec
+      ? `Última carga: ${rec.lastWeight} kg · Recorde (PR): ${rec.maxWeight} kg`
+      : 'Sem carga registrada ainda — comece com peso moderado para dominar a cadência.';
+
+    return {
+      metodoNome,
+      objetivoLabel: cfg.label,
+      cadencia,
+      descansoSugerido,
+      seriesRepsSug,
+      cues,
+      bioResumo,
+      cargaResumo,
+      dicaCompacta: cues[0],
+    };
+  }
+
+  function openBotExerciseCoachModal(exIndex) {
+    try {
+      const aw = state.activeWorkout;
+      if (!aw || !aw.exercicios || !aw.exercicios[exIndex]) {
+        showToast('Exercício não localizado no treino ativo.');
+        return;
+      }
+      const ex = aw.exercicios[exIndex];
+      const g = buildLiveExerciseGuidance(ex, exIndex, aw);
+
+      const cuesHtml = g.cues
+        .map((c) => `<li style="margin-bottom:6px;line-height:1.45">${escapeHtml(c)}</li>`)
+        .join('');
+
+      const body = `
+        <div style="display:flex;flex-direction:column;gap:14px">
+          <div style="display:flex;align-items:center;gap:12px">
+            <div style="flex-shrink:0">${renderGifFrame(ex, true)}</div>
+            <div style="min-width:0">
+              <div style="font-size:0.74rem;font-weight:700;color:var(--accent);text-transform:uppercase;letter-spacing:0.04em">🤖 Personal Trainer Bot · Ao Vivo</div>
+              <div style="font-weight:800;font-size:1.02rem;line-height:1.25;margin-top:2px">${escapeHtml(ex.nome)}</div>
+              <div class="meta-line" style="margin-top:4px">${escapeHtml(g.objetivoLabel)} · ${escapeHtml(g.metodoNome)}</div>
+            </div>
+          </div>
+
+          <div style="padding:10px 12px;border-radius:10px;background:var(--bg-subtle);border:1px solid var(--border-hairline);font-size:0.8rem;line-height:1.45">
+            <div><strong>📊 Seus Dados:</strong> ${escapeHtml(g.bioResumo)}</div>
+            <div style="margin-top:4px"><strong>🏋️ Histórico neste exercício:</strong> ${escapeHtml(g.cargaResumo)}</div>
+          </div>
+
+          <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">
+            <div style="padding:10px;border-radius:10px;background:var(--accent-soft);border:1px solid var(--accent)">
+              <div style="font-size:0.72rem;font-weight:700;color:var(--accent);text-transform:uppercase">⏱️ Cadência Sugerida</div>
+              <div style="font-weight:700;font-size:0.86rem;margin-top:3px;line-height:1.3">${escapeHtml(g.cadencia)}</div>
+            </div>
+            <div style="padding:10px;border-radius:10px;background:var(--bg-subtle);border:1px solid var(--border-hairline)">
+              <div style="font-size:0.72rem;font-weight:700;color:var(--text-secondary);text-transform:uppercase">⏸️ Pausa & Volume</div>
+              <div class="font-mono-num" style="font-weight:700;font-size:0.86rem;margin-top:3px">${g.descansoSugerido === 0 ? '0s (Bi-set direto)' : g.descansoSugerido + 's descanso'}</div>
+              <div class="font-mono-num" style="font-size:0.76rem;color:var(--text-secondary);margin-top:2px">${escapeHtml(g.seriesRepsSug)}</div>
+            </div>
+          </div>
+
+          <div>
+            <div style="font-weight:700;font-size:0.86rem;margin-bottom:6px">🎯 Como Executar com Perfeição:</div>
+            <ul style="margin:0;padding-left:18px;font-size:0.84rem;color:var(--text-secondary)">
+              ${cuesHtml}
+            </ul>
+          </div>
+
+          <div style="display:flex;flex-direction:column;gap:8px;margin-top:4px">
+            ${g.descansoSugerido > 0 ? `
+              <button type="button" class="btn btn-secondary btn-block" data-action="coach-start-rest" data-seconds="${g.descansoSugerido}">
+                ${iconSvg('timer', 15)} Iniciar Descanso Sugerido (${g.descansoSugerido}s)
+              </button>
+            ` : ''}
+            <button type="button" class="btn btn-primary btn-block" data-action="coach-apply-exercise" data-ex-index="${exIndex}">
+              ${iconSvg('check', 15)} Aplicar Cadência e Dica neste Exercício
+            </button>
+          </div>
+        </div>
+      `;
+      openModal('Orientação do Personal Trainer', body);
+    } catch (err) {
+      console.error('Erro ao abrir Personal:', err);
+      showToast('Erro ao abrir Personal: ' + (err && err.message ? err.message : 'tente novamente'));
+    }
+  }
+
   function openNewExerciseModal() {
     const body = `
       <form id="new-exercise-form" style="display:flex;flex-direction:column;gap:14px">
@@ -5779,6 +5976,7 @@ document.addEventListener('visibilitychange', () => {
   });
 
 })();
+
 
 
 
