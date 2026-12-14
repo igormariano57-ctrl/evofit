@@ -1971,16 +1971,16 @@ const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_mFewNMnDrKOgxvTlInAbmg_jMEnBGh
         .slice(0, 60)
         .map(
           (ex) => `
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px;border:1px solid var(--border-hairline);border-radius:10px;background:var(--bg-surface)">
-            <div style="display:flex;align-items:center;gap:10px;min-width:0;flex:1">
+          <div style="display:flex;flex-direction:column;gap:10px;padding:12px;border:1px solid var(--border-hairline);border-radius:10px;background:var(--bg-surface)">
+            <div style="display:flex;align-items:flex-start;gap:12px;width:100%">
               <div style="flex-shrink:0">${renderGifFrame(ex, true)}</div>
-              <div style="min-width:0;flex:1">
-                <div style="font-weight:700;font-size:0.9rem;line-height:1.25;word-break:normal;overflow-wrap:break-word">${escapeHtml(ex.nome)}</div>
-                <div class="meta-line" style="margin-top:3px">${escapeHtml(ex.categoria)} · ${escapeHtml(ex.equipamento || '')}</div>
+              <div style="flex:1;min-width:0">
+                <div style="font-weight:700;font-size:0.94rem;line-height:1.3;word-break:normal;overflow-wrap:break-word">${escapeHtml(ex.nome)}</div>
+                <div class="meta-line" style="margin-top:4px;line-height:1.4">${escapeHtml(ex.categoria)}${ex.equipamento ? ` · ${escapeHtml(ex.equipamento)}` : ''}</div>
               </div>
             </div>
-            <button type="button" class="btn btn-primary btn-sm" style="flex-shrink:0" data-action="hybrid-select-ex" data-ex-id="${escapeHtml(ex.id)}">
-              ${ctx.replaceIndex >= 0 ? 'Trocar' : 'Adicionar'}
+            <button type="button" class="btn btn-primary btn-sm btn-block" data-action="hybrid-select-ex" data-ex-id="${escapeHtml(ex.id)}">
+              ${ctx.replaceIndex >= 0 ? 'Trocar por Este Exercício' : '+ Adicionar à Ficha'}
             </button>
           </div>
         `
@@ -4972,6 +4972,7 @@ document.addEventListener('visibilitychange', () => {
   });
 
 })();
+
 
 
 
