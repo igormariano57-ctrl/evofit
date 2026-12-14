@@ -2813,6 +2813,7 @@ const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_mFewNMnDrKOgxvTlInAbmg_jMEnBGh
             <h1 class="page-title" style="margin-top:4px">${escapeHtml(aw.blockName)}</h1>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button type="button" class="btn btn-secondary btn-sm" data-action="toggle-all-active-collapse">${aw.exercicios.some((e) => !e.collapsed) ? '▾ Recolher Tudo' : '▸ Expandir Tudo'}</button>
             <button type="button" class="btn btn-outline btn-sm" data-action="treinos-subtab" data-subtab="fichas">Ver Fichas</button>
             <button type="button" class="btn btn-danger-ghost btn-sm" data-action="cancel-active-workout">Descartar</button>
             <button type="button" class="btn btn-primary btn-sm" data-action="finish-active-workout">${iconSvg('check', 16)} Finalizar (+100 XP)</button>
@@ -3766,7 +3767,7 @@ const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_mFewNMnDrKOgxvTlInAbmg_jMEnBGh
       blockName: blk.nome,
       grupos: [...(blk.grupos || [])],
       startedAt: Date.now(),
-      exercicios: (blk.exercicios || []).map((ex) => {
+      exercicios: (blk.exercicios || []).map((ex, idx) => {
         const rec = state.exerciseRecords[ex.exerciseId];
         const defaultWeight = rec ? rec.lastWeight : '';
         const numSets = Math.max(1, Number(ex.series) || 3);
@@ -3782,6 +3783,8 @@ const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_mFewNMnDrKOgxvTlInAbmg_jMEnBGh
         }
         return {
           ...ex,
+          bisetGroup: ex.bisetGroup || null,
+          collapsed: idx > 0 && !(ex.bisetGroup && blk.exercicios[0] && blk.exercicios[0].bisetGroup === ex.bisetGroup),
           sets,
         };
       }),
@@ -4429,6 +4432,17 @@ const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_mFewNMnDrKOgxvTlInAbmg_jMEnBGh
           list[idx] = list[target];
           list[target] = tmp;
           hybridEditor.render();
+        }
+        break;
+      }
+
+      case 'toggle-all-active-collapse': {
+        const aw = state.activeWorkout;
+        if (aw && Array.isArray(aw.exercicios)) {
+          const shouldCollapse = aw.exercicios.some((e) => !e.collapsed);
+          aw.exercicios.forEach((e) => { e.collapsed = shouldCollapse; });
+          saveState();
+          renderCurrentTab();
         }
         break;
       }
@@ -5296,6 +5310,7 @@ document.addEventListener('visibilitychange', () => {
   });
 
 })();
+
 
 
 
