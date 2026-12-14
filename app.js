@@ -3130,9 +3130,14 @@ const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_mFewNMnDrKOgxvTlInAbmg_jMEnBGh
                 isCollapsed
                   ? ''
                   : `
-              <button type="button" class="btn btn-outline btn-sm btn-block" data-action="open-swap-modal" data-ex-index="${exIdx}">
-                ${iconSvg('shuffle', 14)} Trocar Exercício (Qualquer Grupo)
-              </button>
+              <div style="display:grid;grid-template-columns:1fr 1.35fr;gap:8px">
+                <button type="button" class="btn btn-outline btn-sm" style="justify-content:center" data-action="open-swap-modal" data-ex-index="${exIdx}">
+                  ${iconSvg('shuffle', 14)} Substituir
+                </button>
+                <button type="button" class="btn btn-secondary btn-sm" style="justify-content:center;border-color:var(--accent);color:var(--accent)" data-action="open-bot-coach" data-ex-index="${exIdx}">
+                  🤖 Chamar Personal
+                </button>
+              </div>
 
               <div style="display:flex;flex-direction:column;gap:7px">
                 ${setCards}
@@ -5082,6 +5087,34 @@ const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_mFewNMnDrKOgxvTlInAbmg_jMEnBGh
         break;
       }
 
+      case 'open-bot-coach': {
+        const exIdx = Number(actionEl.getAttribute('data-ex-index'));
+        openBotExerciseCoachModal(exIdx);
+        break;
+      }
+
+      case 'coach-start-rest': {
+        const secs = Number(actionEl.getAttribute('data-seconds')) || 60;
+        closeModal();
+        startRestTimer(secs);
+        break;
+      }
+
+      case 'coach-apply-exercise': {
+        const exIdx = Number(actionEl.getAttribute('data-ex-index'));
+        const aw = state.activeWorkout;
+        if (!aw || !aw.exercicios[exIdx]) break;
+        const ex = aw.exercicios[exIdx];
+        const g = buildLiveExerciseGuidance(ex, exIdx, aw);
+        ex.cadencia = g.cadencia;
+        ex.dicaTecnica = g.dicaCompacta;
+        ex.descanso = g.descansoSugerido;
+        saveState();
+        closeModal();
+        renderCurrentTab();
+        showToast('Orientação do Personal aplicada ao exercício!');
+        break;
+      }
       case 'open-swap-modal': {
         const exIdx = Number(actionEl.getAttribute('data-ex-index'));
         hybridEditor.openPicker('active', exIdx, 'Todos');
@@ -5673,6 +5706,7 @@ document.addEventListener('visibilitychange', () => {
   });
 
 })();
+
 
 
 
