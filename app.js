@@ -829,6 +829,15 @@ const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_mFewNMnDrKOgxvTlInAbmg_jMEnBGh
       gif: next.gif,
     };
   }
+  function decideSyncDirection(localUpdatedAt, cloudUpdatedAt, hasCloudRow) {
+    if (!hasCloudRow) return 'push';
+    const localTime = Date.parse(localUpdatedAt || '') || 0;
+    const cloudTime = Date.parse(cloudUpdatedAt || '') || 0;
+    if (cloudTime > localTime) return 'pull';
+    if (localTime > cloudTime) return 'push';
+    return 'equal';
+  }
+
   const EvoFitEngine = {
     CATEGORIAS_MUSCULARES,
     COMPLEMENTARES_MAP,
@@ -5664,6 +5673,7 @@ document.addEventListener('visibilitychange', () => {
   });
 
 })();
+
 
 
 
