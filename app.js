@@ -2092,7 +2092,7 @@ const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_mFewNMnDrKOgxvTlInAbmg_jMEnBGh
       const filtered = catalog.filter((ex) => {
         if (ctx.categoria !== 'Todos' && ex.categoria !== ctx.categoria) return false;
         if (q) {
-          const hay = normalizeText(` ${ex.categoria} ${ex.equipamento}`);
+          const hay = normalizeText(`${ex.nome} ${ex.categoria} ${ex.equipamento}`);
           if (!hay.includes(q)) return false;
         }
         return true;
@@ -2692,59 +2692,6 @@ const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_mFewNMnDrKOgxvTlInAbmg_jMEnBGh
                   ${iconSvg('plus', 14)} + Série
                 </button>
                 <button type="button" class="btn btn-outline btn-sm" style="justify-content:center" data-action="start-rest-preset" data-seconds="${ex.descanso || 90}">
-                  ${iconSvg('timer', 14)} Descanso ${ex.descanso || 90}s
-                </button>
-              </div>
-            </div>
-          </article>
-        `;
-      })
-      .join('');
-    return `
-          <article class="card">
-            <div style="display:grid;grid-template-columns:1fr;gap:14px">
-              <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap">
-                <div style="display:flex;align-items:center;gap:12px;flex:1;min-width:220px">
-                  ${renderGifFrame(ex, true)}
-                  <div>
-                    <h3 style="font-size:1.05rem">${escapeHtml(ex.nome)}</h3>
-                    <div class="meta-line" style="margin-top:3px">
-                      <span>${escapeHtml(ex.categoria)}</span>
-                      <span class="meta-sep">·</span>
-                      <span>${ex.modalidade === 'calistenia' ? 'Calistenia' : ex.modalidade === 'aerobico' ? 'Aeróbico' : 'Musculação'}</span>
-                      <span class="meta-sep">·</span>
-                      <span class="font-mono-num">Descanso ${ex.descanso}s</span>
-                    </div>
-                    <div class="meta-line" style="margin-top:3px">
-                      <span class="meta-amber">${escapeHtml(lastLabel)}</span>
-                    </div>
-                  </div>
-                </div>
-                <button type="button" class="btn btn-outline btn-sm" data-action="open-swap-modal" data-ex-index="${exIdx}">
-                  ${iconSvg('shuffle', 15)} Trocar Variação
-                </button>
-              </div>
-
-              <div class="table-scroll">
-                <table class="set-table">
-                  <thead>
-                    <tr>
-                      <th>Série</th>
-                      <th>Anterior</th>
-                      <th>Carga (kg)</th>
-                      <th>Reps</th>
-                      <th style="text-align:right">OK</th>
-                    </tr>
-                  </thead>
-                  <tbody>${rows}</tbody>
-                </table>
-              </div>
-
-              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
-                <button type="button" class="btn btn-secondary btn-sm" data-action="add-active-set" data-ex-index="${exIdx}">
-                  ${iconSvg('plus', 14)} Adicionar Série
-                </button>
-                <button type="button" class="btn btn-outline btn-sm" data-action="start-rest-preset" data-seconds="${ex.descanso || 90}">
                   ${iconSvg('timer', 14)} Descanso ${ex.descanso || 90}s
                 </button>
               </div>
@@ -5240,6 +5187,7 @@ document.addEventListener('visibilitychange', () => {
   });
 
 })();
+
 
 
 
