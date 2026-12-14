@@ -415,193 +415,24 @@ const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_mFewNMnDrKOgxvTlInAbmg_jMEnBGh
     return arr;
   }
 
-  const FOCOS_ANATOMICOS = [
-    { id: 'equilibrado', label: 'Equilibrado (Geral)', grupos: [] },
-    { id: 'peito_superior', label: 'Peitoral Superior (Clavicular)', grupos: ['Peito'] },
-    { id: 'gluteos_max', label: 'Glúteos (Máximo & Médio)', grupos: ['Glúteos', 'Pernas'] },
-    { id: 'quadriceps', label: 'Quadríceps (Ênfase Anterior)', grupos: ['Pernas'] },
-    { id: 'posteriores', label: 'Posteriores & Cadeia Posterior', grupos: ['Pernas', 'Glúteos'] },
-    { id: 'biceps_longa', label: 'Bíceps (Cabeça Longa / Pico)', grupos: ['Bíceps'] },
-    { id: 'ombro_lateral', label: 'Ombros (Deltoide Lateral)', grupos: ['Ombros'] },
-    { id: 'costas_largura', label: 'Costas (Largura / Dorsais)', grupos: ['Costas'] },
-  ];
-
-  function analyzeUserBiometrics(profile, assessments) {
-    const p = profile || {};
-    const list = Array.isArray(assessments)
-      ? assessments.slice().sort((a, b) => (a.date > b.date ? 1 : -1))
-      : [];
-    const latest = list.length > 0 ? list[list.length - 1] : null;
-
-    const idade = calculateAge(p.dataNascimento);
-    const sexo = normalizeText(p.sexo).startsWith('f') ? 'feminino' : 'masculino';
-    const alturaCm = Number(p.alturaCm) || 0;
-    const pesoKg = latest && latest.pesoKg ? Number(latest.pesoKg) : 0;
-    const bf = latest && latest.gorduraPct !== null && latest.gorduraPct !== undefined ? Number(latest.gorduraPct) : null;
-    const imc = latest && latest.imc ? Number(latest.imc) : (pesoKg > 0 && alturaCm > 0 ? Number((pesoKg / ((alturaCm / 100) ** 2)).toFixed(1)) : null);
-    const circ = (latest && latest.circunferencias) || {};
-    const rcq = circ.cintura && circ.quadril ? Number((Number(circ.cintura) / Number(circ.quadril)).toFixed(2)) : null;
-
-    const bfAlto = bf !== null ? (sexo === 'feminino' ? bf >= 28 : bf >= 20) : (imc !== null && imc >= 27);
-    const bfBaixo = bf !== null ? (sexo === 'feminino' ? bf <= 20 : bf <= 13) : false;
-    const pesoAltoParaCalistenia = imc !== null && imc >= 27.5;
-    const masterAge = idade >= 45;
-
-    return {
-      hasAssessment: Boolean(latest),
-      date: latest ? latest.date : null,
-      idade,
-      sexo,
-      alturaCm,
-      pesoKg,
-      bf,
-      imc,
-      massaMagra: latest ? latest.massaMagraKg : null,
-      circ,
-      rcq,
-      bfAlto,
-      bfBaixo,
-      pesoAltoParaCalistenia,
-      masterAge,
-    };
-  }
-
-  function scoreExerciseBiomechanics(ex, { grupo, objetivo, focoAnatomico, bio }) {
-    const n = normalizeText(ex.nome || '');
-    let score = 10;
-
-    if (focoAnatomico === 'peito_superior' && grupo === 'Peito') {
-      if (n.includes('inclinad') || n.includes('polia baixa') || n.includes('declinada')) score += 35;
-      else if (n.includes('crucifixo') || n.includes('voador') || n.includes('cross')) score += 12;
-    } else if (focoAnatomico === 'gluteos_max' && (grupo === 'Glúteos' || grupo === 'Pernas')) {
-      if (n.includes('pelvica') || n.includes('hip thrust') || n.includes('gluteo') || n.includes('coice') || n.includes('bulgaro') || n.includes('abdutor')) score += 35;
-      else if (n.includes('stiff') || n.includes('afundo') || n.includes('passada') || n.includes('sumo')) score += 20;
-    } else if (focoAnatomico === 'quadriceps' && grupo === 'Pernas') {
-      if (n.includes('extensora') || n.includes('agachamento') || n.includes('leg press') || n.includes('hack') || n.includes('sissy') || n.includes('afundo')) score += 32;
-    } else if (focoAnatomico === 'posteriores' && (grupo === 'Pernas' || grupo === 'Glúteos')) {
-      if (n.includes('flexora') || n.includes('stiff') || n.includes('romeno') || n.includes('rdl') || n.includes('bom dia')) score += 35;
-    } else if (focoAnatomico === 'biceps_longa' && grupo === 'Bíceps') {
-      if (n.includes('inclinad') || n.includes('martelo') || n.includes('w') || n.includes('polia') || n.includes('direta')) score += 30;
-    } else if (focoAnatomico === 'ombro_lateral' && grupo === 'Ombros') {
-      if (n.includes('lateral') || n.includes('arnold') || n.includes('desenvolvimento')) score += 32;
-    } else if (focoAnatomico === 'costas_largura' && grupo === 'Costas') {
-      if (n.includes('puxada') || n.includes('barra fixa') || n.includes('pulldown') || n.includes('serrote')) score += 32;
-    }
-
-    const isCompound =
-      n.includes('supino') ||
-      n.includes('agachamento') ||
-      n.includes('leg press') ||
-      n.includes('puxada') ||
-      n.includes('remada') ||
-      n.includes('barra fixa') ||
-      n.includes('desenvolvimento') ||
-      n.includes('stiff') ||
-      n.includes('terra') ||
-      n.includes('pelvica') ||
-      n.includes('paralela') ||
-      n.includes('afundo') ||
-      n.includes('bulgaro');
-
-    if (objetivo === 'forca') {
-      score += isCompound ? 28 : -8;
-    } else if (objetivo === 'hipertrofia') {
-      score += isCompound ? 16 : 6;
-    } else if (objetivo === 'definicao') {
-      score += isCompound ? 18 : 8;
-    }
-
-    if (bio.sexo === 'feminino' && (grupo === 'Glúteos' || grupo === 'Pernas')) {
-      if (n.includes('pelvica') || n.includes('abdutor') || n.includes('bulgaro') || n.includes('stiff') || n.includes('gluteo')) {
-        score += 14;
-      }
-    }
-    if (bio.masterAge && (n.includes('maquina') || n.includes('polia') || n.includes('articulado') || n.includes('cadeira') || n.includes('mesa'))) {
-      score += 10;
-    }
-
-    return score;
-  }
-
-  function buildExecutionPrescription({ ex, indexInGroup, objetivo, mesclarCalistenia, focoAnatomico, bio, baseCfg }) {
-    const n = normalizeText(ex.nome || '');
-    let series = Number(baseCfg.series) || 3;
-    let reps = String(baseCfg.reps || '8-12');
-    let descanso = Number(baseCfg.descanso) || 90;
-    let cadencia = 'Cadenciado 3-1-2';
-    let dicaTecnica = 'Amplitude máxima com controle excêntrico e sem impulso.';
-
-    if (objetivo === 'forca') {
-      series = indexInGroup === 0 ? 5 : 4;
-      reps = indexInGroup === 0 ? '4-6' : '6-8';
-      descanso = indexInGroup === 0 ? 150 : 120;
-      cadencia = 'Strong 2-1-X (Concêntrica Explosiva)';
-      dicaTecnica = 'Pausa de 1s na transição para eliminar rebote e acelere a subida com carga alta.';
-    } else if (objetivo === 'definicao') {
-      series = bio.bfAlto ? 4 : 3;
-      reps = ex.modalidade === 'calistenia' ? '15-20' : '12-15';
-      descanso = bio.bfAlto ? 45 : 60;
-      cadencia = 'Metabólico Contínuo 2-0-1';
-      dicaTecnica = 'Mantenha tensão constante sem travar as articulações no topo para elevar o gasto calórico.';
-    } else {
-      series = indexInGroup <= 1 ? 4 : 3;
-      reps = indexInGroup === 0 ? '8-10' : indexInGroup === 1 ? '10-12' : '12-15';
-      descanso = bio.bfAlto ? 75 : 90;
-      if (indexInGroup === 0) {
-        cadencia = 'Tensão Mecânica 3-1-2';
-        dicaTecnica = 'Carga desafiadora com descida controlada em 3s e 1s de pausa no ponto de maior alongamento.';
-      } else if (n.includes('pelvica') || n.includes('abdutor') || n.includes('elevacao') || n.includes('voador') || n.includes('crucifixo') || n.includes('extensora') || n.includes('flexora')) {
-        cadencia = 'Cadenciado 2-2-1 (Pico Isométrico)';
-        dicaTecnica = 'Segure 2 segundos no pico máximo de contração em cada repetição para recrutamento fibrilar.';
-      } else {
-        cadencia = 'Controle Excêntrico 4-0-1';
-        dicaTecnica = 'Segure a fase negativa por 4 segundos completos e suba firme sem roubar com o tronco.';
-      }
-    }
-
-    if (focoAnatomico === 'peito_superior' && (n.includes('inclinad') || n.includes('polia baixa'))) {
-      dicaTecnica = 'Cotovelos levemente fechados (~45°), escápulas retraídas e foco em empurrar para cima e para dentro (feixe clavicular).';
-    } else if ((focoAnatomico === 'gluteos_max' || bio.sexo === 'feminino') && (n.includes('pelvica') || n.includes('gluteo') || n.includes('abdutor'))) {
-      cadencia = 'Cadenciado 2-2-1 (Pico Glúteo 2s)';
-      dicaTecnica = 'Retroversão pélvica no topo, queixo próximo ao peito e pausa de 2s esmagando o glúteo.';
-    } else if (mesclarCalistenia && ex.modalidade === 'calistenia') {
-      if (bio.pesoAltoParaCalistenia) {
-        reps = objetivo === 'forca' ? '6-8' : '8-12';
-        dicaTecnica = 'Peso corporal ajustado: priorize amplitude controlada e, se necessário, use apoio/elástico para manter a técnica.';
-      } else {
-        dicaTecnica = 'Cadeia cinética fechada: core travado, escápulas estabilizadas e execução próxima à falha técnica.';
-      }
-    }
-
-    if (bio.masterAge && descanso < 75) {
-      descanso = 75;
-    }
-
-    return { series, reps, descanso, cadencia, dicaTecnica };
-  }
-
   function buildWorkoutWithBot({
     catalog,
     objetivo,
     grupos,
     mesclarCalistenia,
-    focoAnatomico,
-    profile,
-    assessments,
     rng,
   }) {
     const cfg = OBJETIVOS_CONFIG[objetivo] || OBJETIVOS_CONFIG.hipertrofia;
     const selectedGroups = (grupos || []).filter((g) => CATEGORIAS_MUSCULARES.includes(g));
     if (selectedGroups.length === 0) {
-      return { nomeSugerido: '', objetivo: cfg.id, grupos: [], exercicios: [], parecerTecnico: null };
+      return { nomeSugerido: '', objetivo: cfg.id, grupos: [], exercicios: [] };
     }
 
-    const bio = analyzeUserBiometrics(profile, assessments);
-    const foco = focoAnatomico || 'equilibrado';
     const strengthGroups = selectedGroups.filter((g) => g !== 'Cardio Academia');
     const exercicios = [];
     const usedIds = new Set();
 
+    // Determina quantidade equilibrada por grupo para ficha realista (5–8 exercícios no total)
     const perGroup =
       strengthGroups.length === 1
         ? 4
@@ -609,179 +440,80 @@ const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_mFewNMnDrKOgxvTlInAbmg_jMEnBGh
         ? 3
         : 2;
 
-    const pickWeighted = (list, count, grupo) => {
-      if (list.length <= count) return list.slice();
-      const scored = list.map((item) => {
-        const base = scoreExerciseBiomechanics(item, { grupo, objetivo: cfg.id, focoAnatomico: foco, bio });
-        const jitter = (typeof rng === 'function' ? rng() : Math.random()) * 8;
-        return { item, total: base + jitter };
-      });
-      scored.sort((a, b) => b.total - a.total);
-      return scored.slice(0, count).map((s) => s.item);
-    };
-
-    let bisetCounter = 0;
-    const bisetLetters = ['Bi-set A', 'Bi-set B', 'Bi-set C'];
-
     strengthGroups.forEach((grupo) => {
       const pool = catalog.filter((ex) => ex.categoria === grupo);
-      const muscPool = pool.filter((ex) => ex.modalidade !== 'calistenia');
-      const calPool = pool.filter((ex) => ex.modalidade === 'calistenia');
+      const muscPool = shuffleWithRng(
+        pool.filter((ex) => ex.modalidade !== 'calistenia'),
+        rng
+      );
+      const calPool = shuffleWithRng(
+        pool.filter((ex) => ex.modalidade === 'calistenia'),
+        rng
+      );
 
       let chosen = [];
       if (mesclarCalistenia && calPool.length > 0) {
+        // Substitui entre 30% e 50% por calistenia/peso corporal
         const calTarget = Math.max(1, Math.min(calPool.length, Math.round(perGroup * 0.4)));
         const muscTarget = Math.max(0, perGroup - calTarget);
-        chosen = [
-          ...pickWeighted(muscPool, muscTarget, grupo),
-          ...pickWeighted(calPool, calTarget, grupo),
-        ];
+        chosen = [...muscPool.slice(0, muscTarget), ...calPool.slice(0, calTarget)];
         if (chosen.length < perGroup) {
-          const extras = pickWeighted(
-            [...muscPool, ...calPool].filter((e) => !chosen.some((c) => c.id === e.id)),
-            perGroup - chosen.length,
-            grupo
+          const extras = shuffleWithRng([...muscPool, ...calPool], rng).filter(
+            (e) => !chosen.some((c) => c.id === e.id)
           );
-          chosen = chosen.concat(extras);
+          chosen = chosen.concat(extras.slice(0, perGroup - chosen.length));
         }
       } else {
-        chosen = pickWeighted(muscPool, perGroup, grupo);
+        chosen = muscPool.slice(0, perGroup);
         if (chosen.length < perGroup) {
-          const extras = pickWeighted(
-            calPool.filter((e) => !chosen.some((c) => c.id === e.id)),
-            perGroup - chosen.length,
-            grupo
-          );
-          chosen = chosen.concat(extras);
+          const extras = calPool.filter((e) => !chosen.some((c) => c.id === e.id));
+          chosen = chosen.concat(extras.slice(0, perGroup - chosen.length));
         }
       }
 
-      chosen.sort(
-        (a, b) =>
-          scoreExerciseBiomechanics(b, { grupo, objetivo: cfg.id, focoAnatomico: foco, bio }) -
-          scoreExerciseBiomechanics(a, { grupo, objetivo: cfg.id, focoAnatomico: foco, bio })
-      );
-
-      const groupStartIdx = exercicios.length;
-      chosen.forEach((ex, idxInGroup) => {
+      chosen.forEach((ex) => {
         if (!usedIds.has(ex.id)) {
           usedIds.add(ex.id);
-          const presc = buildExecutionPrescription({
-            ex,
-            indexInGroup: idxInGroup,
-            objetivo: cfg.id,
-            mesclarCalistenia: Boolean(mesclarCalistenia),
-            focoAnatomico: foco,
-            bio,
-            baseCfg: cfg,
-          });
           exercicios.push({
             exerciseId: ex.id,
-            bisetGroup: null,
+        bisetGroup: ex.bisetGroup || null,
             nome: ex.nome,
             categoria: ex.categoria,
             modalidade: ex.modalidade,
             equipamento: ex.equipamento,
             gif: ex.gif,
-            series: presc.series,
-            reps: presc.reps,
-            descanso: presc.descanso,
-            cadencia: presc.cadencia,
-            dicaTecnica: presc.dicaTecnica,
+            series: cfg.series,
+            reps: cfg.reps,
+            descanso: cfg.descanso,
           });
         }
       });
-
-      const addedCount = exercicios.length - groupStartIdx;
-      if (addedCount >= 2 && bisetCounter < bisetLetters.length) {
-        if (cfg.id === 'definicao' && addedCount >= 2) {
-          const label = bisetLetters[bisetCounter++];
-          exercicios[exercicios.length - 2].bisetGroup = label;
-          exercicios[exercicios.length - 1].bisetGroup = label;
-          exercicios[exercicios.length - 2].descanso = 0;
-          exercicios[exercicios.length - 1].descanso = bio.bfAlto ? 45 : 60;
-        } else if (cfg.id === 'hipertrofia' && addedCount >= 3) {
-          const label = bisetLetters[bisetCounter++];
-          exercicios[groupStartIdx + 1].bisetGroup = label;
-          exercicios[groupStartIdx + 2].bisetGroup = label;
-          exercicios[groupStartIdx + 1].descanso = 0;
-          exercicios[groupStartIdx + 2].descanso = bio.bfAlto ? 75 : 90;
-        }
-      }
     });
 
-    if (cfg.incluiCardio || selectedGroups.includes('Cardio Academia')) {
-      const cardioPool = catalog.filter((ex) => ex.categoria === 'Cardio Academia');
-      const cardioChosen = shuffleWithRng(cardioPool, rng).slice(
-        0,
-        selectedGroups.includes('Cardio Academia') && strengthGroups.length === 0 ? 3 : 1
+    // Se objetivo for Perda de Peso / Definição OU se o usuário selecionou Cardio Academia
+    const shouldAddCardio =
+      cfg.incluiCardio || selectedGroups.includes('Cardio Academia');
+    if (shouldAddCardio) {
+      const cardioPool = shuffleWithRng(
+        catalog.filter((ex) => ex.categoria === 'Cardio Academia' && !usedIds.has(ex.id)),
+        rng
       );
-      const cardioMins = bio.bfAlto || (bio.imc && bio.imc >= 26) ? '20-25 min' : '15-20 min';
-      const cardioDica =
-        cfg.id === 'definicao'
-          ? 'HIIT moderado (1 min ritmo forte / 1 min recuperação ativa) ou Zona 2 contínua (65–75% FCmáx) para oxidação lipídica.'
-          : 'Cardio regenerativo em Zona 2 leve para condicionamento sem interferir na hipertrofia.';
-      cardioChosen.forEach((fin) => {
-        if (!usedIds.has(fin.id)) {
-          usedIds.add(fin.id);
-          exercicios.push({
-            exerciseId: fin.id,
-            bisetGroup: null,
-            nome: fin.nome,
-            categoria: fin.categoria,
-            modalidade: fin.modalidade,
-            equipamento: fin.equipamento,
-            gif: fin.gif,
-            series: 1,
-            reps: cardioMins,
-            descanso: 45,
-            cadencia: cfg.id === 'definicao' ? 'HIIT / Zona 2 Lipolítica' : 'Zona 2 Regenerativa',
-            dicaTecnica: cardioDica,
-            isFinisher: true,
-          });
-        }
-      });
-    }
-
-    const bioNotes = [];
-    if (bio.hasAssessment) {
-      const parts = [];
-      if (bio.pesoKg) parts.push(`${bio.pesoKg} kg`);
-      if (bio.imc) parts.push(`IMC ${bio.imc}`);
-      if (bio.bf !== null) parts.push(`${bio.bf}% gordura`);
-      if (bio.massaMagra) parts.push(`${bio.massaMagra} kg massa magra`);
-      bioNotes.push(`Avaliação (${bio.date ? bio.date.split('-').reverse().join('/') : 'atual'}): ${parts.join(' · ')}.`);
-    } else {
-      bioNotes.push('Nenhuma avaliação física cadastrada ainda — usando parâmetros padrão para seu perfil.');
-    }
-
-    if (cfg.id === 'definicao') {
-      bioNotes.push(
-        bio.bfAlto
-          ? 'Estratégia: densidade metabólica alta com Bi-set, descansos curtos (45s) e cardio finalizador de 20–25 min para maximizar gasto calórico preservando massa magra.'
-          : 'Estratégia: definição muscular mantendo cargas moderadas-altas, Bi-set metabólico e cardio finalizador para preservar volume conquistado.'
-      );
-    } else if (cfg.id === 'forca') {
-      bioNotes.push('Estratégia: prioridade neural em compostos multiarticulares (4–6 reps), descanso pleno (120–150s) e fase concêntrica explosiva (Strong 2-1-X).');
-    } else {
-      bioNotes.push(
-        bio.bfAlto
-          ? 'Estratégia: hipertrofia limpa com tensão mecânica no 1º exercício, Bi-set de ângulos complementares e descanso controlado (75s) para otimizar composição corporal.'
-          : 'Estratégia: hipertrofia máxima com composto pesado de abertura, Bi-set de pré/pós-exaustão e tempo sob tensão cadenciado.'
-      );
-    }
-
-    if (mesclarCalistenia) {
-      bioNotes.push(
-        bio.pesoAltoParaCalistenia
-          ? 'Modo Híbrido: calistenia dosada ao peso corporal atual para proteger articulações e manter falha técnica limpa.'
-          : 'Modo Híbrido: combinação de cadeia cinética fechada (calistenia) com sobrecarga externa para recrutamento estabilizador.'
-      );
-    }
-
-    const focoObj = FOCOS_ANATOMICOS.find((f) => f.id === foco);
-    if (focoObj && focoObj.id !== 'equilibrado') {
-      bioNotes.push(`Ênfase anatômica ativa: ${focoObj.label}.`);
+      if (cardioPool.length > 0) {
+        const fin = cardioPool[0];
+        usedIds.add(fin.id);
+        exercicios.push({
+          exerciseId: fin.id,
+          nome: fin.nome,
+          categoria: fin.categoria,
+          modalidade: 'aerobico',
+          equipamento: fin.equipamento,
+          gif: fin.gif,
+          series: 1,
+          reps: '15-20 min',
+          descanso: 45,
+          isFinisher: true,
+        });
+      }
     }
 
     const gruposLabel =
@@ -789,15 +521,11 @@ const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_mFewNMnDrKOgxvTlInAbmg_jMEnBGh
         ? selectedGroups.join(' + ')
         : `${selectedGroups[0]} + ${selectedGroups[1]} (+${selectedGroups.length - 2})`;
 
-    const focoSuffix = focoObj && focoObj.id !== 'equilibrado' ? ` · ${focoObj.label.split(' (')[0]}` : '';
-
     return {
-      nomeSugerido: `${gruposLabel} (${cfg.label.split(' / ')[0]}${focoSuffix})`,
+      nomeSugerido: `${gruposLabel} (${cfg.label.split(' / ')[0]})`,
       objetivo: cfg.id,
       grupos: selectedGroups,
       mesclarCalistenia: Boolean(mesclarCalistenia),
-      focoAnatomico: foco,
-      parecerTecnico: bioNotes.join(' '),
       exercicios,
     };
   }
@@ -829,6 +557,16 @@ const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_mFewNMnDrKOgxvTlInAbmg_jMEnBGh
       gif: next.gif,
     };
   }
+
+  function decideSyncDirection(localUpdatedAt, cloudUpdatedAt, hasCloudRow) {
+    if (!hasCloudRow) return 'push';
+    const localTime = Date.parse(localUpdatedAt || '') || 0;
+    const cloudTime = Date.parse(cloudUpdatedAt || '') || 0;
+    if (cloudTime > localTime) return 'pull';
+    if (localTime > cloudTime) return 'push';
+    return 'equal';
+  }
+
   const EvoFitEngine = {
     CATEGORIAS_MUSCULARES,
     COMPLEMENTARES_MAP,
@@ -1039,7 +777,6 @@ const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_mFewNMnDrKOgxvTlInAbmg_jMEnBGh
       objetivo: 'hipertrofia',
       grupos: ['Peitoral', 'Triceps'],
       mesclarCalistenia: false,
-      focoAnatomico: 'equilibrado',
       draft: null,
       nomeFicha: '',
     },
@@ -2834,14 +2571,9 @@ const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_mFewNMnDrKOgxvTlInAbmg_jMEnBGh
                   <span class="meta-sep">·</span>
                   <span class="${ex.modalidade === 'calistenia' ? 'meta-accent' : ''}">${ex.modalidade === 'calistenia' ? 'Calistenia' : ex.modalidade === 'aerobico' ? 'Cardio' : 'Musculação'}</span>
                 </div>
-                <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:5px">
-                  ${ex.bisetGroup ? `<span style="font-size:0.72rem;font-weight:700;padding:2px 8px;border-radius:999px;background:rgba(16,185,129,0.16);color:#34d399;border:1px solid rgba(16,185,129,0.4)">🔗 ${escapeHtml(ex.bisetGroup)}</span>` : ''}
-                  ${ex.cadencia ? `<span style="font-size:0.72rem;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--bg-subtle);color:var(--text-primary);border:1px solid var(--border-hairline)">⏱️ ${escapeHtml(ex.cadencia)}</span>` : ''}
+                <div class="font-mono-num" style="font-size:0.8rem;color:var(--text-secondary);margin-top:4px">
+                  ${ex.series} séries × ${escapeHtml(ex.reps)} · Descanso ${ex.descanso}s
                 </div>
-                <div class="font-mono-num" style="font-size:0.8rem;color:var(--text-secondary);margin-top:5px">
-                  ${ex.series} séries × ${escapeHtml(ex.reps)} · ${ex.descanso === 0 ? 'Sem descanso (ir direto ao par do Bi-set)' : `Descanso ${ex.descanso}s`}
-                </div>
-                ${ex.dicaTecnica ? `<div style="font-size:0.78rem;color:var(--text-secondary);margin-top:5px;line-height:1.35;background:var(--bg-subtle);padding:6px 9px;border-radius:8px;border-left:2px solid var(--accent)">💡 ${escapeHtml(ex.dicaTecnica)}</div>` : ''}
               </div>
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;border-top:1px solid var(--border-hairline);padding-top:8px">
@@ -2868,8 +2600,6 @@ const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_mFewNMnDrKOgxvTlInAbmg_jMEnBGh
               <div class="meta-line" style="margin-top:2px">Sorteie, troque manualmente ou adicione qualquer exercício da biblioteca antes de salvar.</div>
             </div>
           </div>
-
-          ${bot.draft.parecerTecnico ? `<div style="margin-bottom:14px;padding:10px 12px;border-radius:10px;background:var(--accent-soft);border:1px solid var(--accent);font-size:0.81rem;line-height:1.45;color:var(--text-primary)"><strong>📋 Parecer do Personal Trainer:</strong> ${escapeHtml(bot.draft.parecerTecnico)}</div>` : ''}
 
           <div class="field" style="margin-bottom:14px">
             <label for="bot-draft-name" class="field-label">Nome da Ficha</label>
@@ -2911,13 +2641,6 @@ const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_mFewNMnDrKOgxvTlInAbmg_jMEnBGh
           <div>
             <div class="field-label" style="margin-bottom:8px">1. Escolha o Objetivo</div>
             <div class="grid-3">${objOptions}</div>
-          </div>
-
-          <div>
-            <div class="field-label" style="margin-bottom:6px">1.1 Foco Anatômico (Opcional · Biomecânica)</div>
-            <div class="filter-bar">
-              ${FOCOS_ANATOMICOS.map((f) => `<button type="button" class="filter-btn${(bot.focoAnatomico || 'equilibrado') === f.id ? ' is-active' : ''}" data-action="bot-set-foco" data-foco="${f.id}">${escapeHtml(f.label)}</button>`).join('')}
-            </div>
           </div>
 
           <div>
@@ -3308,8 +3031,6 @@ const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_mFewNMnDrKOgxvTlInAbmg_jMEnBGh
             ${renderGifFrame(ex, false)}
             <div style="flex:1">
               <h2 style="font-size:0.96rem;line-height:1.3">${escapeHtml(ex.nome)}</h2>
-              ${ex.cadencia ? `<div style="margin-top:4px"><span style="font-size:0.72rem;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--bg-subtle);color:var(--text-primary);border:1px solid var(--border-hairline)">⏱️ ${escapeHtml(ex.cadencia)}</span></div>` : ''}
-              ${ex.dicaTecnica ? `<div style="font-size:0.76rem;color:var(--text-secondary);margin-top:4px;line-height:1.35">💡 ${escapeHtml(ex.dicaTecnica)}</div>` : ''}
               <div class="meta-line" style="margin-top:4px">
                 <span>${escapeHtml(ex.categoria)}</span>
                 <span class="meta-sep">·</span>
@@ -4924,12 +4645,6 @@ const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_mFewNMnDrKOgxvTlInAbmg_jMEnBGh
         renderCurrentTab();
         break;
 
-      case 'bot-set-foco': {
-        ui.bot.focoAnatomico = actionEl.getAttribute('data-foco') || 'equilibrado';
-        renderCurrentTab();
-        break;
-      }
-
       case 'bot-toggle-grupo': {
         const g = actionEl.getAttribute('data-grupo');
         const pos = ui.bot.grupos.indexOf(g);
@@ -4954,9 +4669,6 @@ const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_mFewNMnDrKOgxvTlInAbmg_jMEnBGh
           objetivo: ui.bot.objetivo,
           grupos: ui.bot.grupos,
           mesclarCalistenia: ui.bot.mesclarCalistenia,
-          focoAnatomico: ui.bot.focoAnatomico || 'equilibrado',
-          profile: state.profile,
-          assessments: state.assessments,
         });
         ui.bot.nomeFicha = ui.bot.draft.nomeSugerido;
         renderCurrentTab();
@@ -5653,8 +5365,6 @@ document.addEventListener('visibilitychange', () => {
   });
 
 })();
-
-
 
 
 
