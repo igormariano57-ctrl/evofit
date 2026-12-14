@@ -1041,9 +1041,25 @@ const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_mFewNMnDrKOgxvTlInAbmg_jMEnBGh
   let state = loadState();
 
   /* Estado transitório da interface (não precisa ir para nuvem) */
+  function loadSavedNavState() {
+    try {
+      const raw = sessionStorage.getItem('evofit_nav_v1');
+      if (raw) return JSON.parse(raw);
+    } catch (e) {}
+    return null;
+  }
+  function saveNavState() {
+    try {
+      sessionStorage.setItem('evofit_nav_v1', JSON.stringify({
+        activeTab: ui.activeTab,
+        treinosSubTab: ui.treinosSubTab,
+      }));
+    } catch (e) {}
+  }
+  const _savedNav = loadSavedNavState();
   const ui = {
-    activeTab: 'hoje',
-    treinosSubTab: 'fichas', // 'fichas' | 'bot' | 'cardio' | 'ativo'
+    activeTab: state.activeWorkout ? 'treinos' : ((_savedNav && _savedNav.activeTab) || 'hoje'),
+    treinosSubTab: state.activeWorkout ? 'ativo' : ((_savedNav && _savedNav.treinosSubTab) || 'fichas'), // 'fichas' | 'bot' | 'cardio' | 'ativo'
     bot: {
       objetivo: 'hipertrofia',
       grupos: ['Peitoral', 'Triceps'],
@@ -4354,6 +4370,7 @@ const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_mFewNMnDrKOgxvTlInAbmg_jMEnBGh
   }
 
   function renderApp() {
+    saveNavState();
     updateHeaderIcons();
     updateNavHighlight();
     renderCurrentTab();
@@ -5292,6 +5309,62 @@ const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_mFewNMnDrKOgxvTlInAbmg_jMEnBGh
     saveState();
   });
 
+  // Protecao contra fechamento acidental pelo botao Voltar do celular (Android / PWA)
+  let lastBackExitPromptAt = 0;
+  function pushAppHistoryGuard() {
+    try {
+      if (window.history && typeof window.history.pushState === 'function') {
+        window.history.pushState({ evofitGuard: true }, '');
+      }
+    } catch (e) {}
+  }
+  pushAppHistoryGuard();
+
+  window.addEventListener('popstate', () => {
+    const modalRoot = document.getElementById('modal-root');
+    const hybridOverlay = document.getElementById('hybrid-editor-overlay');
+    const lvlOverlay = document.getElementById('levelup-overlay');
+
+    // 1. Fecha modais/sobreposicoes abertos primeiro
+    if (hybridOverlay && !hybridOverlay.classList.contains('hidden')) {
+      if (typeof hybridEditor !== 'undefined' && hybridEditor.closeAll) hybridEditor.closeAll();
+      else hybridOverlay.classList.add('hidden');
+      pushAppHistoryGuard();
+      return;
+    }
+    if (modalRoot && !modalRoot.classList.contains('hidden')) {
+      closeModal();
+      pushAppHistoryGuard();
+      return;
+    }
+    if (lvlOverlay && !lvlOverlay.classList.contains('hidden')) {
+      lvlOverlay.classList.add('hidden');
+      lvlOverlay.innerHTML = '';
+      pushAppHistoryGuard();
+      return;
+    }
+
+    // 2. Navega de volta dentro do app antes de permitir sair
+    if (ui.activeTab === 'treinos' && ui.treinosSubTab !== 'fichas') {
+      ui.treinosSubTab = 'fichas';
+      renderApp();
+      pushAppHistoryGuard();
+      return;
+    }
+    if (ui.activeTab !== 'hoje') {
+      switchTab('hoje');
+      pushAppHistoryGuard();
+      return;
+    }
+
+    // 3. Ja esta na tela inicial Hoje: exige segundo toque em 2s para sair
+    const now = Date.now();
+    if (now - lastBackExitPromptAt > 2200) {
+      lastBackExitPromptAt = now;
+      showToast('Pressione Voltar novamente para sair do EvoFit.');
+      pushAppHistoryGuard();
+    }
+  });
   // Atalho Escape para fechar modais
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
@@ -5706,6 +5779,7 @@ document.addEventListener('visibilitychange', () => {
   });
 
 })();
+
 
 
 
