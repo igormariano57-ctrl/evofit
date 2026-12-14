@@ -3150,7 +3150,7 @@ const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_mFewNMnDrKOgxvTlInAbmg_jMEnBGh
                 <button type="button" class="btn btn-outline btn-sm" style="justify-content:center" data-action="open-swap-modal" data-ex-index="${exIdx}">
                   ${iconSvg('shuffle', 14)} Substituir
                 </button>
-                <button type="button" class="btn btn-secondary btn-sm" style="justify-content:center;border-color:var(--accent);color:var(--accent)" data-action="open-bot-coach" data-ex-index="${exIdx}">
+                <button type="button" class="btn btn-secondary btn-sm" style="justify-content:center;border-color:var(--accent);color:var(--accent)" data-action="open-bot-coach" data-ex-index="${exIdx}" onclick="window.openBotExerciseCoachModal && window.openBotExerciseCoachModal(${exIdx})">
                   🤖 Chamar Personal
                 </button>
               </div>
@@ -3883,6 +3883,7 @@ const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_mFewNMnDrKOgxvTlInAbmg_jMEnBGh
       </div>
     `;
     root.classList.remove('hidden');
+    root.style.display = 'flex';
     root.setAttribute('aria-hidden', 'false');
   }
 
@@ -3890,6 +3891,7 @@ const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_mFewNMnDrKOgxvTlInAbmg_jMEnBGh
     const root = document.getElementById('modal-root');
     if (!root) return;
     root.classList.add('hidden');
+    root.style.display = '';
     root.setAttribute('aria-hidden', 'true');
     root.innerHTML = '';
   }
@@ -4023,6 +4025,7 @@ const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_mFewNMnDrKOgxvTlInAbmg_jMEnBGh
     };
   }
 
+  window.openBotExerciseCoachModal = openBotExerciseCoachModal;
   function openBotExerciseCoachModal(exIndex) {
     try {
       const aw = state.activeWorkout;
@@ -5976,6 +5979,7 @@ document.addEventListener('visibilitychange', () => {
   });
 
 })();
+
 
 
 
